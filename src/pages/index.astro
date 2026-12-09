@@ -3,6 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import TextHero from "../components/TextHero.astro";
 import Image from "astro/components/Image.astro";
 import callForSponsors from "../assets/images/call-for-sponsors.jpeg";
+import callForVolunteers from "../assets/images/call-for-volunteers.jpg";
 ---
 
 <Layout>
@@ -34,7 +35,9 @@ import callForSponsors from "../assets/images/call-for-sponsors.jpeg";
         Sponsorship
       </a>
     </div>
-    <Image src={callForSponsors} alt="" />
+    <div class="image-container">
+      <Image src={callForSponsors} alt="" />
+    </div>
   </section>
   <section id="call-for-volunteers" aria-labelledby="call-for-volunteers-title" class="fifty-fifty flip">
     <div class="text-container">
@@ -53,7 +56,9 @@ import callForSponsors from "../assets/images/call-for-sponsors.jpeg";
         Volunteer
       </a>
     </div>
-    <Image src={callForSponsors} alt="" />
+    <div class="image-container">
+      <Image src={callForVolunteers} alt="" />
+    </div>
   </section>
 </Layout>
 
@@ -91,6 +96,37 @@ import callForSponsors from "../assets/images/call-for-sponsors.jpeg";
       }
       p {
         margin-block-end: 1rem;
+      }
+    }
+
+    @media (min-width: 900px) {
+      margin-block-start: 4rem;
+      display: flex;
+      justify-content: space-between;
+      max-inline-size: 80rem;
+      margin-inline: auto;
+      gap: 2rem;
+
+      .text-container {
+        flex-basis: 50%;
+        align-content: center;
+
+        h2,
+        p {
+          text-align: start;
+        }
+
+        .button {
+          margin-inline-start: 0;
+        }
+      }
+
+      &.flip {
+        flex-direction: row-reverse;
+      }
+
+      .image-container {
+        flex-basis: 50%;
       }
     }
   }
