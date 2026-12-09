@@ -2,64 +2,62 @@
 import Layout from "../layouts/Layout.astro";
 import TextHero from "../components/TextHero.astro";
 import Image from "astro/components/Image.astro";
-import billy from "../../public/images/lake-billy-16-9-d.webp";
+import callForSponsors from "../assets/images/call-for-sponsors.jpeg";
 ---
 
 <Layout>
-  <div class="pile">
-    <div class="background-container">
-      <Image
-        src={billy}
-        width={2342}
-        height={1317}
-        widths={[350, 768, 992, 1200, 1440, 2000, 3000]}
-        sizes="(min-width: 992px) 100vw, 992px"
-        alt=""
-        loading="eager"
-        fetchpriority="high"
-      />
+  <TextHero>
+    <div class="h1">
+      <h1>Stupor Bowl</h1>
+      <wbr />
+      <span> 28</span>
     </div>
-    <TextHero>
-      <div class="h1">
-        <h1>Stupor Bowl</h1><wbr />
-        <span> 28</span>
-      </div>
-      <h2><time datetime="2027-02-13">Saturday, February 13th 2027</time></h2>
-      <div class="location">Minneapolis, Minnesota</div>
-    </TextHero>
-  </div>
+    <h2>
+      <time datetime="2027-02-13">Saturday, February 13th 2027</time>
+    </h2>
+    <div class="location">Minneapolis, Minnesota</div>
+  </TextHero>
+  <section id="call-for-sponsors" aria-labelledby="call-for-sponsors-title" class="fifty-fifty">
+    <div class="text-container">
+      <h2 id="call-for-sponsors-title">Call For Sponsors</h2>
+      <p>We know you sell cool shit, make cool shit and work for all the rad bike companies. Sponsor Stupor Bowl!</p>
+      <p>
+        Art, bikes, bags, parts, accessories, etc. Our podium winners want YOUR swag. Get your logo on the shirt all your friends will be wearing in 2027. Email{" "}
+        <a href="mailto:stuporbowl28@gmail.com">
+          stuporbowl28
+          <wbr />
+          @gmail.com
+        </a>{" "}
+        to get involved.
+      </p>
+      <a href="mailto:stuporbowl28@gmail.com" class="button">
+        Sponsorship
+      </a>
+    </div>
+    <Image src={callForSponsors} alt="" />
+  </section>
+  <section id="call-for-volunteers" aria-labelledby="call-for-volunteers-title" class="fifty-fifty flip">
+    <div class="text-container">
+      <h2 id="call-for-volunteers-title">Call For Volunteers</h2>
+      <p>Help us run the race! Work a checkpoint, haul some gear, assist with admin... We need your help!</p>
+      <p>
+        Email{" "}
+        <a href="mailto:stuporbowl28@gmail.com">
+          stuporbowl28
+          <wbr />
+          @gmail.com
+        </a>{" "}
+        to volunteer.
+      </p>
+      <a href="mailto:stuporbowl28@gmail.com" class="button">
+        Volunteer
+      </a>
+    </div>
+    <Image src={callForSponsors} alt="" />
+  </section>
 </Layout>
 
 <style is:inline>
-  .pile {
-    display: grid;
-    place-items: center;
-
-    & > * {
-      grid-area: 1 / -1;
-    }
-
-    .background-container {
-      position: relative;
-
-      &::after {
-        content: "";
-        position: absolute;
-        inset-inline: 0;
-        inset-block-start: 80%;
-        inset-block-end: 0;
-        background: linear-gradient(transparent, var(--site-background-color));
-      }
-
-      img {
-        opacity: 0.1;
-        inline-size: 100vw;
-        block-size: calc(100dvh - var(--footer-block-size));
-        object-fit: cover;
-        object-position: 60%;
-      }
-    }
-  }
   .text-hero {
     filter: drop-shadow(2px 2px 2px #000);
 
@@ -82,8 +80,18 @@ import billy from "../../public/images/lake-billy-16-9-d.webp";
     }
   }
 
-  h2 {
-    font-size: 2rem;
-    font-weight: normal;
+  .fifty-fifty {
+    margin-block-start: 2rem;
+    padding-inline: 0.5rem;
+
+    .text-container {
+      h2 {
+        text-align: center;
+        font-size: 2rem;
+      }
+      p {
+        margin-block-end: 1rem;
+      }
+    }
   }
 </style>

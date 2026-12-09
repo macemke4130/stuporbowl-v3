@@ -18,9 +18,13 @@ import SiteNavigation from "../components/SiteNavigation.astro";
     </main>
     <footer id="site-footer">
       <div>
-        <a href="mailto:stuporbowl-mpls@proton.me" class="footer-contact-link">Contact</a>
+        <a href="mailto:stuporbowl-mpls@proton.me" class="footer-contact-link">
+          Contact
+        </a>
       </div>
-      <div>Copyright Stupor Bowl MPLS |<wbr /> 1998 until forever</div>
+      <div>
+        Copyright Stupor Bowl MPLS |<wbr /> 1998 until forever
+      </div>
     </footer>
   </body>
 </html>
@@ -85,11 +89,12 @@ import SiteNavigation from "../components/SiteNavigation.astro";
     :where(h1, .h1, h2, h3, h4, h5, h6) {
       font-weight: inherit;
       font-size: inherit;
-      margin-block: 0;
+      margin-block-end: 0;
+      margin-block-start: 0;
     }
 
     :where(h1, .h1, h2, h3, h4, h5, h6):has(+ :where(p)) {
-      margin-block-end: 0;
+      margin-block-end: 0.5rem;
     }
 
     :where(html, body) {
@@ -168,6 +173,8 @@ import SiteNavigation from "../components/SiteNavigation.astro";
     :where(p) {
       text-wrap: pretty;
       margin-block-start: 0;
+      font-size: 1.2rem;
+      line-height: 1.3;
     }
 
     :where(p:last-of-type) {
