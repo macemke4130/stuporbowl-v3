@@ -2,6 +2,7 @@
 import Image from "astro/components/Image.astro";
 import Hero from "../../components/Hero.astro";
 import Layout from "../../layouts/Layout.astro";
+import { races } from "../../data/races";
 import heroBackground from "./stupor-bowl-27/images/2026-mace-35.webp";
 
 import imageYear1 from "./stupor-bowl-1/images/card.jpg";
@@ -11,105 +12,15 @@ import imageYear4 from "./stupor-bowl-4/images/flyer.jpg";
 import imageYear8 from "./stupor-bowl-8/images/flyer.jpg";
 import imageYear10 from "./stupor-bowl-10/images/lineup.jpg";
 
-const years = [
-  {
-    date: "January 24, 1998",
-    number: 1,
-    image: imageYear1,
-  },
-  {
-    date: "January 30, 1999",
-    image: imageYear2,
-  },
-  {
-    date: "January 29, 2000",
-    image: imageYear3,
-  },
-  {
-    date: "January 27, 2001",
-    image: imageYear4,
-  },
-  {
-    date: "February 2, 2002",
-  },
-  {
-    date: "January 25, 2003",
-  },
-  {
-    date: "January 31, 2004",
-  },
-  {
-    date: "February 5, 2005",
-    image: imageYear8,
-  },
-  {
-    date: "February 4, 2006",
-  },
-  {
-    date: "February 3, 2007",
-    image: imageYear10,
-  },
-  {
-    date: "February 2, 2008",
-  },
-  {
-    date: "January 31, 2009",
-  },
-  {
-    date: "February 6, 2010",
-  },
-  {
-    date: "February 5, 2011",
-  },
-  {
-    date: "February 4, 2012",
-  },
-  {
-    date: "February 2, 2013",
-    number: 16,
-  },
-  {
-    date: "February 1, 2014",
-  },
-  {
-    date: "January 31, 2015",
-  },
-  {
-    date: "February 6, 2016",
-  },
-  {
-    date: "February 4, 2017",
-  },
-  {
-    date: "February 3, 2018",
-    number: 21,
-  },
-  {
-    date: "February 2, 2019",
-    number: 22,
-  },
-  {
-    date: "February 1, 2020",
-    number: 23,
-  },
-  {
-    date: "February 11, 2023",
-    title: "Stupor Bowl Lite",
-    number: 24,
-  },
-  {
-    date: "February 10, 2024",
-    number: 25,
-  },
-  {
-    date: "February 8, 2025",
-    number: 26,
-  },
-  {
-    date: "February 7, 2026",
-    number: 27,
-  },
-];
+// Card images by race number. Races without one show a placeholder.
+const cardImages: Partial<Record<number, ImageMetadata>> = {
+  1: imageYear1,
+  2: imageYear2,
+  3: imageYear3,
+  4: imageYear4,
+  8: imageYear8,
+  10: imageYear10,
+};
 ---
 
 <Layout>
@@ -119,9 +30,9 @@ const years = [
   <section aria-label="Archive list" class="page-inline-size">
     <div id="archive-list" role="list">
       {
-        years.map((year, index) => {
-          const eventCount = index + 1;
-          const cardImage = year.image;
+        races.map((race) => {
+          const eventCount = race.number;
+          const cardImage = cardImages[race.number];
 
           return (
             <div role="listitem">
@@ -136,7 +47,7 @@ const years = [
                   </div>
                   <div class="text-container">
                     <h2>Stupor Bowl {eventCount}</h2>
-                    <date>{year.date}</date>
+                    <date>{race.date}</date>
                   </div>
                 </div>
               </a>

@@ -74,12 +74,12 @@ import SiteNavigation from "../components/SiteNavigation.astro";
         </div>
         <nav id="mobile-navigation" aria-label="Main">
           <div role="list">
-            <SiteNavigation />
+            <SiteNavigation variant="mobile" />
           </div>
         </nav>
         <nav id="desktop-navigation" aria-label="Main">
           <div role="list">
-            <SiteNavigation />
+            <SiteNavigation variant="desktop" />
           </div>
         </nav>
         <button id="site-hamburger" aria-label="Navigation" aria-expanded="false" aria-controls="mobile-navigation">
@@ -335,7 +335,8 @@ import SiteNavigation from "../components/SiteNavigation.astro";
       /* Fallback for color-mix() */
       text-decoration-color: #fff5;
       text-decoration-color: color-mix(in srgb, currentColor, transparent 50%);
-      text-underline-offset: 2px;
+      text-underline-offset: 1.8px;
+      text-decoration-thickness: 0.5px;
     }
   }
 
@@ -371,6 +372,30 @@ import SiteNavigation from "../components/SiteNavigation.astro";
       }
     }
 
+    /* Archive menu button: styled like the nav links. Not `button.link`, which is unlayered and would win over these rules. */
+    .archive-menu-button {
+      padding-block: 0;
+      padding-inline: 0;
+      border-radius: 0;
+      font-weight: inherit;
+      color: inherit;
+      background-color: transparent;
+      text-decoration: underline;
+      text-decoration-color: #fff5;
+      text-decoration-color: color-mix(in srgb, currentColor, transparent 50%);
+      text-underline-offset: 2px;
+
+      .archive-menu-indicator {
+        display: inline-block;
+        margin-inline-start: 0.3em;
+        transition: rotate 150ms ease;
+      }
+
+      &[aria-expanded="true"] .archive-menu-indicator {
+        rotate: 180deg;
+      }
+    }
+
     #desktop-navigation {
       display: none;
 
@@ -384,6 +409,41 @@ import SiteNavigation from "../components/SiteNavigation.astro";
 
       @media (min-width: 992px) {
         display: block;
+      }
+
+      /* Archive flyout */
+      .archive-menu {
+        position: relative;
+      }
+
+      .archive-menu-panel {
+        position: absolute;
+        inset-block-start: calc(100% + 0.75rem);
+        inset-inline-end: 0;
+        z-index: 10;
+        padding-block: 1rem;
+        padding-inline: 1.25rem;
+        border-radius: var(--round);
+        background-color: var(--primary-button-color);
+        box-shadow: 0 0.5rem 1.5rem #0009;
+      }
+
+      .archive-menu-list {
+        columns: 2;
+        column-gap: 2rem;
+
+        li {
+          padding-block: 0.25rem;
+          white-space: nowrap;
+          break-inside: avoid;
+        }
+
+        .archive-menu-see-all {
+          column-span: all;
+          margin-block-end: 0.5rem;
+          padding-block-end: 0.5rem;
+          border-block-end: 1px solid #fff3;
+        }
       }
     }
 
@@ -407,6 +467,24 @@ import SiteNavigation from "../components/SiteNavigation.astro";
             font-size: 1.5rem;
             padding-block: 0.5rem;
             letter-spacing: 0.7px;
+          }
+
+          /* Archive accordion */
+          .archive-menu-button {
+            font-size: 1.5rem;
+            padding-block: 0.5rem;
+            letter-spacing: 0.7px;
+          }
+
+          .archive-menu-list {
+            margin-block-end: 0.5rem;
+            padding-inline-start: 1rem;
+            border-inline-start: 2px solid #fff3;
+
+            a {
+              font-size: 1.25rem;
+              padding-block: 0.35rem;
+            }
           }
         }
       }

@@ -314,11 +314,18 @@ app.get("/rss.xml", async (req, res) => {
   }
 });
 
+// Unknown API routes get JSON, not an HTML page. Must stay after every /api route.
+app.use("/api", (req, res) => {
+  res.status(404).json({ message: "Not found", status: 404, data: null });
+});
+
 if (process.env.NODE_ENV === "production") {
   app.use(express.static("dist"));
 
-  app.get("/{*path}", (req, res) => {
-    res.sendFile(path.resolve(__dirname, "dist", "index.html"));
+  // Anything express.static didn't find is a missing page: send Astro's 404 page with a real 404 status.
+  // Must stay last.
+  app.use((req, res) => {
+    res.status(404).sendFile(path.resolve(__dirname, "dist", "404.html"));
   });
 }
 

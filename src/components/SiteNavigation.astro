@@ -1,29 +1,78 @@
 ---
+import { races, raceYear } from "../data/races";
 
+interface Props {
+  // The layout renders this component twice (mobile and desktop), so IDs need a per-copy suffix.
+  variant: "mobile" | "desktop";
+}
+
+const { variant } = Astro.props;
+const archiveMenuId = `archive-menu-${variant}`;
+
+// Build time: one menu link per race that has a page at src/pages/archive/stupor-bowl-<number>/index.astro.
+// Only the file paths are used; the pages themselves are never imported here.
+const racePagePaths = Object.keys(import.meta.glob("../pages/archive/stupor-bowl-*/index.astro"));
+
+const archiveLinks = racePagePaths
+  .map((pagePath) => {
+    const match = pagePath.match(/\/archive\/(stupor-bowl-(\d+))\/index\.astro$/);
+    if (!match) return null;
+
+    const [, slug, number] = match;
+    const race = races.find((race) => race.number === Number(number));
+
+    if (!race) {
+      throw new Error(`src/pages/archive/${slug} has no matching race in src/data/races.ts. Add Stupor Bowl ${number} there.`);
+    }
+
+    return { href: `/archive/${slug}`, label: `Stupor Bowl ${race.number} - ${raceYear(race)}`, number: race.number };
+  })
+  .filter((link) => link !== null)
+  .sort((a, b) => b.number - a.number);
 ---
 
 <div role="listitem">
-  <a href="/registration/stupor-bowl-28" class="prefetch">Register</a>
+  <a href="/registration/stupor-bowl-28" class="prefetch">
+    Register
+  </a>
 </div>
 
 <div role="listitem">
-  <a href="/about" class="prefetch">About</a>
+  <a href="/about" class="prefetch">
+    About
+  </a>
+</div>
+
+<div role="listitem" class="archive-menu" data-variant={variant}>
+  <button type="button" class="archive-menu-button" aria-expanded="false" aria-controls={archiveMenuId}>
+    Archive<span class="archive-menu-indicator" aria-hidden="true">▾</span>
+  </button>
+  <div id={archiveMenuId} class="archive-menu-panel" hidden>
+    <ul class="archive-menu-list">
+      <li class="archive-menu-see-all">
+        <a href="/archive" class="prefetch">See all</a>
+      </li>
+      {
+        archiveLinks.map((link) => (
+          <li>
+            <a href={link.href}>{link.label}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
 </div>
 
 <div role="listitem">
-  <a href="/archive" class="prefetch">Archive</a>
+  <a href="/articles" class="prefetch">
+    Articles
+  </a>
 </div>
 
 <div role="listitem">
-  <a href="/articles" class="prefetch">Articles</a>
-</div>
-
-<div role="listitem">
-  <a href="/coverage" class="prefetch">Coverage</a>
-</div>
-
-<div role="listitem">
-  <a href="/contact" class="prefetch">Contact</a>
+  <a href="/contact" class="prefetch">
+    Contact
+  </a>
 </div>
 
 <div role="listitem" class="logged-out-only">
@@ -37,3 +86,48 @@
 <div role="listitem" class="logged-in-only">
   <button class="link logout-button">Logout</button>
 </div>
+
+<script>
+  // A bundled (non-inline) script on purpose: this component renders twice per page, and Astro
+  // includes a bundled script only once, in its own module scope.
+  const menus = document.querySelectorAll<HTMLElement>(".archive-menu");
+
+  const setOpen = (menu: HTMLElement, open: boolean) => {
+    const button = menu.querySelector<HTMLButtonElement>(".archive-menu-button")!;
+    const panel = menu.querySelector<HTMLElement>(".archive-menu-panel")!;
+
+    button.setAttribute("aria-expanded", String(open));
+    panel.hidden = !open;
+  };
+
+  const isOpen = (menu: HTMLElement) => menu.querySelector(".archive-menu-button")!.getAttribute("aria-expanded") === "true";
+
+  menus.forEach((menu) => {
+    const button = menu.querySelector<HTMLButtonElement>(".archive-menu-button")!;
+
+    button.addEventListener("click", () => setOpen(menu, !isOpen(menu)));
+
+    menu.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isOpen(menu)) {
+        setOpen(menu, false);
+        button.focus();
+      }
+    });
+
+    // Desktop is a flyout, so it closes when focus leaves it. Mobile is an accordion inside the
+    // hamburger menu and stays open until its button is pressed again.
+    if (menu.dataset.variant === "desktop") {
+      menu.addEventListener("focusout", (event) => {
+        if (!menu.contains(event.relatedTarget as Node | null)) setOpen(menu, false);
+      });
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    menus.forEach((menu) => {
+      if (menu.dataset.variant === "desktop" && isOpen(menu) && !menu.contains(event.target as Node)) {
+        setOpen(menu, false);
+      }
+    });
+  });
+</script>

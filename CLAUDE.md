@@ -36,6 +36,10 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - `api()` sends `Authorization: Bearer <localStorage.token>` on every request and returns the parsed JSON.
     - On load, the layout checks the token. If it's valid, it sets `data-user-logged-in`, `data-is-admin` or `data-is-organizer` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.
   - It renders the header, with mobile and desktop copies of `SiteNavigation`, and the footer.
+    - Each copy gets a `variant` prop so their IDs don't collide.
+    - On desktop the archive menu is a flyout. It closes on Escape, a click outside it, or when focus leaves it.
+    - On mobile, inside the hamburger menu, it expands in place like an accordion.
+    - The nav CSS, including the archive menu's, lives in `Layout.astro`.
   - Scripts at the end of the file wire up the hamburger menu and the `.logout-button`s.
   - It holds **all global CSS** in `<style is:global>`:
     - design tokens in `:root` (`--site-*`, `--article-inline-size`, and so on)
@@ -45,6 +49,9 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 - **Pages** ([src/pages/](src/pages/)):
   - `index.astro`: the Stupor Bowl 28 hero (Feb 13 2027) plus "Latest News" from `GET /api/posts`.
   - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page, and race pages with missing content use `<Submission>`.
+    - Every race's number, date and optional title live in [src/data/races.ts](src/data/races.ts). The overview page (`archive/index.astro`) lists all of them, and keeps its card images in a map keyed by race number.
+    - The nav's **Archive** button opens a menu that `SiteNavigation.astro` builds when the site builds: a "See all" link, then one "Stupor Bowl N - YYYY" link per `archive/stupor-bowl-N/` folder, newest first.
+    - Adding a race folder adds it to the menu. If a folder has no matching entry in `races.ts`, the build fails.
   - `articles/`: code of conduct, FAQ and mission statement.
   - `registration/stupor-bowl-28.astro`: the racer sign-up form, which posts to `/api/registrations/2027`.
   - `login.astro` and `admin/`: dashboard, new post, list posts and edit post.
@@ -53,11 +60,24 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Organizers`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper).
   - `privateRoute.astro` wraps admin pages. It redirects to `/login` when `validateToken()` fails, and it relies on the layout's globals.
 - **RSS:** `generate-rss-manifest.js` scans `dist/articles` and `dist/archive` after the build. A page is skipped if it has no `<h1>`, and it gets a date only if it has `<time id="date-published" datetime="...">`; see `articles/faq.astro`. Pages without that tag still appear in the feed, dated 1970.
-- **Client code convention:** page scripts are `<script is:inline>`, unbundled. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `validateToken`, `checkPermissions`, `logoutButtons`, `hamburgerButton`, …) in page scripts.
+- **Client code convention:** page scripts are `<script is:inline>`, unbundled. The exception is a component that renders more than once on a page, like `SiteNavigation`: give it a bundled `<script>`, which Astro includes only once. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `validateToken`, `checkPermissions`, `logoutButtons`, `hamburgerButton`, …) in page scripts.
 - **Styling:** component-scoped `<style>` blocks with native CSS nesting. No Tailwind or CSS framework.
   - Wrap the rules in each page or component `<style>` block in `@layer components { … }`, as in `registration/stupor-bowl-28.astro`.
   - `Layout.astro` sets the layer order in a `<style is:inline>` at the top of `<head>`, before any bundled CSS. Astro outputs CSS in import order, so without that tag, a page that imports a component before `Layout` would make `components` the lowest-priority layer. Keep the tag first in `<head>`. With it in place, `components` rules beat `reset` and `defaults` and lose to `utilities` and `overrides`.
   - Rules outside any layer beat every layered rule, so don't leave new rules unlayered. One unlayered global rule already exists: `button.link` in `Layout.astro`.
+  - **Only ever use logical CSS properties:**
+
+    | Use | Not |
+    | --- | --- |
+    | `inline-size` / `block-size` and their `min-`/`max-` forms | `width` / `height` |
+    | `margin-inline` / `margin-block`, `padding-inline-start`, and so on | `margin-left`, `padding-top`, and so on |
+    | `inset-inline-start`, `inset-block-end` | `left`, `bottom` |
+    | `border-block-end` | `border-bottom` |
+    | `text-align: start` / `end` | `left` / `right` |
+
+    Two exceptions, because CSS has no logical version of them:
+    - Media queries use `@media (min-width: …)`. `inline-size` is only a container-query feature and never matches inside `@media`.
+    - The offsets in `box-shadow` are physical.
 
 ### Backend (repo root), Express 5 (ESM)
 
@@ -67,7 +87,8 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `POST /api/registrations/2027`: public. It only accepts the columns in `registrationFields`, with string or boolean values, and returns 400 for anything else. In a transaction, it increments `racer_counters` and inserts into `registrations`. To add a form field, add the column to `registrationFields` too.
   - `POST /api/images/photo-data`: takes `{ filenames: [] }` and returns EXIF and GPS rows from `images.db` (SQLite through better-sqlite3, read-only). No page calls it yet.
   - `GET /rss.xml`: merges MySQL posts with `dist/static-posts.json`.
-  - In production, it also serves `express.static("dist")` with a catch-all to `dist/index.html`.
+  - Any unmatched `/api` path returns a JSON 404. This handler must stay after every API route.
+  - In production, it also serves `express.static("dist")`. Anything else gets `dist/404.html` with status 404; this handler must stay last. There is no single-page-app fallback, because every page is its own HTML file.
 - [auth.js](auth.js): an Express router mounted at the top level.
   - Routes: `/api/admin/login-attempt`, `new-user`, `new-post`, `edit-post` and `validate-jwt`.
   - `verifyToken()` returns the verified JWT payload or `null`. It accepts HS256 only.
