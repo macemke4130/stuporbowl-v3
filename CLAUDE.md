@@ -64,6 +64,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - `header` has `position: relative; z-index: 100`, so its menus cover the page. Keep page and component `z-index` values below 100.
   - Scripts at the end of the file wire up the hamburger menu and the `.logout-button`s.
   - It holds **all global CSS** in `<style is:global>`:
+    - `.post-card`, the news card used by the homepage's Latest News and the admin post list. Pages add only their own extras.
     - design tokens in `:root` (`--site-*`, `--article-inline-size`, and so on)
     - the custom `sb` font (`src/assets/fonts/*.woff`)
     - cascade layers `reset, defaults, layout, components, utilities, overrides`. Put new global styles in the matching `@layer`.
@@ -91,10 +92,10 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - Adding a race folder adds it to the menu. If a folder has no matching entry in `races.ts`, the build fails.
   - `articles/`: code of conduct, FAQ and mission statement.
   - `registration/stupor-bowl-28.astro`: the racer sign-up form, which posts to `/api/registrations/2027`.
-  - `login.astro` and `admin/`: dashboard, new post, list posts and edit post. New post and edit post use `RichTextEditor` for the content.
+  - `login.astro` and `admin/`: dashboard, new post, list posts (`edit-posts.astro`: cards with Edit and Delete; Delete asks for confirmation in a `Dialog`) and edit post. New post and edit post use `RichTextEditor` for the content.
   - `404.astro`.
 - **Components** ([src/components/](src/components/)):
-  - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Organizers`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper).
+  - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Organizers`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper that passes every attribute, such as `id`, `aria-labelledby` and `closedby`, through to the `<dialog>`).
   - [FormMessage](src/components/FormMessage.astro): a form's success or failure message, a `role="status"` paragraph that stays in the page while empty so screen readers announce it when filled. Scripts set `dataset.state` to `"success"` or `"error"` and fill it with `replaceChildren(text, optionalLink)`. Used by login, new post and edit post.
   - [RichTextEditor](src/components/RichTextEditor.astro): a Tiptap editor wrapped in a `<rich-text-editor>` custom element. Use it like a textarea: `<RichTextEditor id="post-content" label="Content" />`, then read and write HTML through the element's `.value`, which is `""` when empty.
     - The toolbar offers bold, italic, link, H2, H3, quote, bulleted and numbered lists, undo and redo. It follows the ARIA toolbar pattern: one Tab stop, then arrow keys, Home and End.
@@ -126,13 +127,15 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 - [server.js](server.js): app setup, the CORS list and these routes:
   - `GET /api/health`
   - `GET /api/posts` and `GET /api/post/:id`. Both run `content` through `sanitizePostContent()` before sending it.
+  - **Posts are soft-deleted.** `posts.deleted` (`tinyint(1)`, nullable, default 0) marks a deleted post; rows are never removed. Every query that reads posts (both routes above, `/rss.xml`) or edits them (`edit-post`) must filter with `COALESCE(posts.deleted, 0) = 0`. To restore a post, set `deleted = 0` in MySQL.
   - `POST /api/registrations/2027`: public. It only accepts the columns in `registrationFields`, with string or boolean values, and returns 400 for anything else. In a transaction, it increments `racer_counters` and inserts into `registrations`. To add a form field, add the column to `registrationFields` too.
   - `POST /api/images/photo-data`: takes `{ filenames: [] }` and returns EXIF and GPS rows from `images.db` (SQLite through better-sqlite3, read-only). No page calls it yet.
   - `GET /rss.xml`: merges MySQL posts with `dist/static-posts.json`.
   - Any unmatched `/api` path returns a JSON 404. This handler must stay after every API route.
   - In production, it also serves `express.static("dist")`. Anything else gets `dist/404.html` with status 404; this handler must stay last. There is no single-page-app fallback, because every page is its own HTML file.
 - [auth.js](auth.js): an Express router mounted at the top level.
-  - Routes: `/api/admin/login-attempt`, `logout`, `me` (GET), `new-user`, `new-post` and `edit-post`.
+  - Routes: `/api/admin/login-attempt`, `logout`, `me` (GET), `new-user`, `new-post`, `edit-post` and `delete-post`.
+  - `delete-post` takes `{ postId }`, needs the `delete-post` permission, and sets `deleted = 1`. It returns `data.affectedRows`: 1 if it deleted the post, 0 if the post doesn't exist or was already deleted. A `postId` that isn't a positive integer gets `status: 400`.
   - **The login is a cookie.** `login-attempt` sets `sb_session` to the JWT with `HttpOnly`, `SameSite=Strict`, `Path=/api`, a 14-day `Max-Age`, and `Secure` when `NODE_ENV=production`. The token never appears in a response body. `logout` clears the cookie; only the server can, since scripts can't see it.
     - `SameSite=Strict` is the CSRF protection. Keep admin routes JSON-only (`express.json()` ignores other content types), and don't loosen `SameSite` without adding CSRF tokens.
     - `login-attempt` returns `status: 500` (not 401) on a server error, so the login page can tell that apart from a wrong password.
@@ -173,7 +176,6 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 - **Rendering posts:** titles, author names and dates are plain text; set them with `textContent`. Only `post.content`, which the API has sanitized, may go in with `innerHTML` (as in `index.astro`). Never put any other API field in `innerHTML`.
 - **Missing pages and routes:**
   - The dashboard links to `/admin/new-user` and `/admin/edit-user`, which have no pages.
-  - Delete-post has neither a handler nor an API route.
   - The nav links to `/about`, `/coverage` and `/contact`, which have no pages.
   - RSS items for database posts point to `/news/:id`, which has no page.
 - **`PublishedOn.astro` doesn't work with RSS:** it puts `id="date-published"` on its `<div>` instead of the `<time>`, and the `<time>` has no text. No page uses it yet.

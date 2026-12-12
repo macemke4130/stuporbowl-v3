@@ -226,7 +226,8 @@ router.post(`${apiRoute}/admin/edit-post`, async (req, res) => {
     }
 
     // The title is stored as plain text; the content is stored as sanitized HTML.
-    const sql = await query(`UPDATE posts SET title = ?, content = ? WHERE id = ?`, [title, sanitizePostContent(content), postId]);
+    // Deleted posts can't be edited; affectedRows is 0 for them, the same as for a post that doesn't exist.
+    const sql = await query(`UPDATE posts SET title = ?, content = ? WHERE id = ? AND COALESCE(deleted, 0) = 0`, [title, sanitizePostContent(content), postId]);
 
     res.json(sql);
   } catch (error) {
@@ -270,6 +271,33 @@ router.post(`${apiRoute}/admin/new-post`, async (req, res) => {
     };
 
     res.json(response);
+  }
+});
+
+// Soft delete: sets posts.deleted, never removes the row. Deleted posts disappear from every API route and the RSS feed.
+// affectedRows is 1 when the post was deleted, 0 when it doesn't exist or was already deleted.
+router.post(`${apiRoute}/admin/delete-post`, async (req, res) => {
+  try {
+    const user = await authorizeRequest(req, ["delete-post"]);
+
+    if (!user) {
+      res.json(unauthorizedResponse);
+      return;
+    }
+
+    const postId = Number(req.body?.postId);
+
+    if (!Number.isInteger(postId) || postId < 1) {
+      res.json({ message: "postId must be a post's id.", status: 400, data: null });
+      return;
+    }
+
+    const sql = await query(`UPDATE posts SET deleted = 1 WHERE id = ? AND COALESCE(deleted, 0) = 0`, [postId]);
+
+    res.json({ message: sql.affectedRows ? "Post deleted." : "No such post.", status: 200, data: { affectedRows: sql.affectedRows } });
+  } catch (error) {
+    console.error(error);
+    res.json({ message: "Server error", status: 500, data: null });
   }
 });
 

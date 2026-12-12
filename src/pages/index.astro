@@ -27,39 +27,8 @@ import TextHero from "../components/TextHero.astro";
       margin-block-start: 1rem;
       padding-inline: 0.5rem;
 
+      /* The card itself is .post-card in Layout.astro. */
       article {
-        padding: 1.25rem 1.5rem;
-        border: 1px solid #eee3;
-        border-radius: var(--round);
-        background: color-mix(in srgb, var(--site-text-color) 4%, var(--site-background-color));
-        box-shadow: 0 0.25rem 1rem #0006;
-
-        /* The card has its own padding, so drop the global mobile padding-inline on headings and paragraphs. */
-        :is(h2, h3, p, ul, ol) {
-          padding-inline: 0;
-        }
-
-        /* The card's title. Headings inside the post body are styled under .post-content. */
-        & > h2 {
-          margin-block: 0 0.25rem;
-          text-align: start;
-          font-size: 1.5rem;
-          font-weight: bold;
-        }
-
-        /* Author and date share one muted line: "Posted by Name · Date". */
-        address,
-        time {
-          display: inline;
-          font-size: 0.875rem;
-          font-style: normal;
-          color: color-mix(in srgb, var(--site-text-color) 65%, transparent);
-        }
-
-        time::before {
-          content: "· ";
-        }
-
         /* Sanitized HTML from the rich text editor: p, h2, h3, strong, em, ul, ol, li, blockquote, a, br. */
         .post-content {
           margin-block-start: 1rem;
@@ -157,6 +126,7 @@ import TextHero from "../components/TextHero.astro";
 
     for (const post of posts) {
       const articleElement = document.createElement("article");
+      articleElement.className = "post-card";
 
       // Title, author and date are plain text, so they go in with textContent.
       const titleElement = document.createElement("h2");

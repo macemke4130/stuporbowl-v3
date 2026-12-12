@@ -1,9 +1,33 @@
 ---
+// A <dialog> wrapper. Every attribute passed in (id, class, aria-labelledby, closedby, ...) goes on the <dialog>,
+// so page scripts can find it and call showModal() / close().
+import type { HTMLAttributes } from "astro/types";
 
+type Props = HTMLAttributes<"dialog">;
+
+const { class: className, ...attributes } = Astro.props;
 ---
 
-<dialog>
+<dialog class:list={["dialog", className]} {...attributes}>
   <div class="dialog-container">
     <slot />
   </div>
 </dialog>
+
+<style>
+  @layer components {
+    .dialog {
+      inline-size: min(32rem, 100% - 2rem);
+      padding: 1.5rem;
+      border: 1px solid #eee3;
+      border-radius: var(--round);
+      color: var(--site-text-color);
+      background: color-mix(in srgb, var(--site-text-color) 6%, var(--site-background-color));
+      box-shadow: 0 0.5rem 2rem #000a;
+
+      &::backdrop {
+        background: rgb(0 0 0 / 0.7);
+      }
+    }
+  }
+</style>

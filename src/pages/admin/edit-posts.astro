@@ -1,28 +1,93 @@
 ---
 import PrivateRoute from "../../components/privateRoute.astro";
 import Layout from "../../layouts/Layout.astro";
+import Dialog from "../../components/Dialog.astro";
+import FormMessage from "../../components/FormMessage.astro";
 ---
 
 <Layout>
   <PrivateRoute>
-    <div id="posts-container"></div>
+    <div class="posts-header">
+      <h1 tabindex="-1">Posts</h1>
+      <a class="new-post-link" href="/admin/new-post">New post</a>
+    </div>
+    <FormMessage id="posts-message" class="posts-message" />
+    <div id="posts-container">
+      <p class="posts-status">Loading posts...</p>
+    </div>
+    <Dialog id="delete-dialog" class="delete-dialog" aria-labelledby="delete-dialog-title" closedby="any">
+      <h2 id="delete-dialog-title">Delete this post?</h2>
+      <p>“<span id="delete-dialog-post-title"></span>” will be removed from the homepage and the RSS feed.</p>
+      <div class="dialog-buttons">
+        <button type="button" id="delete-cancel" autofocus>Cancel</button>
+        <button type="button" id="delete-confirm">Delete post</button>
+      </div>
+    </Dialog>
   </PrivateRoute>
 </Layout>
 
 <script is:inline>
-  const getPosts = async () => {
-    return await api("posts");
+  const postsContainer = document.querySelector("#posts-container");
+  const postsHeading = document.querySelector(".posts-header h1");
+  const postsMessage = document.querySelector("#posts-message");
+  const deleteDialog = document.querySelector("#delete-dialog");
+  const deleteDialogPostTitle = document.querySelector("#delete-dialog-post-title");
+  const deleteCancelButton = document.querySelector("#delete-cancel");
+  const deleteConfirmButton = document.querySelector("#delete-confirm");
+
+  // The post the open dialog is about: { id, title, card }.
+  let pendingDelete = null;
+
+  // link is optional: { href, text }.
+  const showPostsMessage = (state, text, link) => {
+    postsMessage.dataset.state = state;
+    postsMessage.replaceChildren(text);
+
+    if (link) {
+      const linkElement = document.createElement("a");
+      linkElement.href = link.href;
+      linkElement.textContent = link.text;
+      postsMessage.append(" ", linkElement);
+    }
   };
 
+  const showPostsStatus = (text) => {
+    const statusElement = document.createElement("p");
+    statusElement.className = "posts-status";
+    statusElement.textContent = text;
+    postsContainer.replaceChildren(statusElement);
+  };
+
+  // A plain-text preview of the post body. DOMParser builds a detached document, so nothing in it loads or runs,
+  // and the text goes into the page with textContent.
+  const previewText = (html) => new DOMParser().parseFromString(html ?? "", "text/html").body.textContent.trim();
+
   const buildPosts = (posts) => {
-    const postsContainer = document.querySelector("#posts-container");
-    postsContainer.innerText = "";
+    postsContainer.replaceChildren();
 
     for (const post of posts) {
+      // The card look (border, title, author and date line) is .post-card in Layout.astro.
       const articleElement = document.createElement("article");
+      articleElement.className = "post-card admin-post-card";
 
       const titleElement = document.createElement("h2");
       titleElement.textContent = post.title;
+
+      const metaElement = document.createElement("p");
+      metaElement.className = "post-meta";
+
+      const authorElement = document.createElement("address");
+      authorElement.textContent = `Posted by ${post.display_name}`;
+
+      const timeElement = document.createElement("time");
+      timeElement.dateTime = post.date_created;
+      timeElement.textContent = post.datePosted;
+
+      metaElement.append(authorElement, " ", timeElement);
+
+      const previewElement = document.createElement("p");
+      previewElement.className = "post-preview";
+      previewElement.textContent = previewText(post.content);
 
       const controlsElement = document.createElement("div");
       controlsElement.className = "controls";
@@ -31,20 +96,238 @@ import Layout from "../../layouts/Layout.astro";
       editLink.className = "edit-post-button";
       editLink.href = `/admin/edit-post?id=${encodeURIComponent(post.id)}`;
       editLink.textContent = "Edit";
+      // "Edit" alone is ambiguous in a list of posts for screen reader users.
+      editLink.setAttribute("aria-label", `Edit “${post.title}”`);
 
       const deleteButton = document.createElement("button");
       deleteButton.className = "delete-post-button";
-      deleteButton.dataset.postId = post.id;
+      deleteButton.type = "button";
       deleteButton.textContent = "Delete";
+      deleteButton.setAttribute("aria-label", `Delete “${post.title}”`);
+      deleteButton.addEventListener("click", () => openDeleteDialog(post, articleElement));
 
       controlsElement.append(editLink, deleteButton);
-      articleElement.append(titleElement, controlsElement);
+      articleElement.append(titleElement, metaElement, previewElement, controlsElement);
       postsContainer.appendChild(articleElement);
     }
   };
 
+  const openDeleteDialog = (post, card) => {
+    pendingDelete = { id: post.id, title: post.title, card };
+    deleteDialogPostTitle.textContent = post.title;
+    deleteConfirmButton.disabled = false;
+    deleteConfirmButton.textContent = "Delete post";
+    // Cancel has autofocus, so the safe choice is focused first. Closing returns focus to the Delete button.
+    deleteDialog.showModal();
+  };
+
+  // After a card is removed, put focus on the next card's Edit link (or the previous one, or the heading),
+  // so keyboard and screen reader users aren't left on nothing.
+  const removeCard = (card) => {
+    const neighbour = card.nextElementSibling ?? card.previousElementSibling;
+    card.remove();
+
+    if (!postsContainer.querySelector(".admin-post-card")) {
+      showPostsStatus("No posts yet.");
+    }
+
+    (neighbour?.querySelector(".edit-post-button") ?? postsHeading).focus();
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) {
+      return;
+    }
+
+    const { id, title, card } = pendingDelete;
+    deleteConfirmButton.disabled = true;
+    deleteConfirmButton.textContent = "Deleting...";
+
+    // Soft delete: the server sets posts.deleted, the row stays in the database.
+    const response = await api("admin/delete-post", "POST", { postId: id });
+
+    pendingDelete = null;
+    deleteDialog.close();
+
+    if (response?.data?.affectedRows === 1) {
+      showPostsMessage("success", `Deleted “${title}”.`);
+      removeCard(card);
+      return;
+    }
+
+    if (response?.data?.affectedRows === 0) {
+      showPostsMessage("error", `“${title}” was already deleted.`);
+      removeCard(card);
+      return;
+    }
+
+    if (!response) {
+      showPostsMessage("error", `Not deleted: couldn't reach the server. Check your connection and try again.`);
+      return;
+    }
+
+    if (response.status === 401) {
+      showPostsMessage("error", "Not deleted: your login has expired, or your account can't delete posts.", { href: "/login", text: "Log in again" });
+      return;
+    }
+
+    showPostsMessage("error", "Not deleted: something went wrong on the server. Try again in a moment.");
+  };
+
+  deleteCancelButton.addEventListener("click", () => deleteDialog.close());
+  deleteConfirmButton.addEventListener("click", confirmDelete);
+  deleteDialog.addEventListener("close", () => {
+    pendingDelete = null;
+  });
+
   (async () => {
-    const allPosts = await getPosts();
-    buildPosts(allPosts.data ?? []);
+    const allPosts = await api("posts");
+
+    if (!allPosts?.data) {
+      showPostsStatus("Couldn't load posts. Reload the page to try again.");
+      return;
+    }
+
+    if (allPosts.data.length === 0) {
+      showPostsStatus("No posts yet.");
+      return;
+    }
+
+    buildPosts(allPosts.data);
   })();
 </script>
+
+<style is:inline>
+  @layer components {
+    /* Inline (unscoped) because the cards are built by the script above. */
+    .posts-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-block: 2rem 1rem;
+      padding-inline: 0.5rem;
+
+      h1 {
+        margin: 0;
+        padding-inline: 0;
+        font-size: 2rem;
+        font-weight: bold;
+      }
+    }
+
+    .new-post-link,
+    .admin-post-card .edit-post-button {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: var(--round);
+      font-weight: bold;
+      text-decoration: none;
+      color: var(--site-background-color);
+      background-color: #fff;
+    }
+
+    .posts-message {
+      margin-block: 0 1rem;
+      margin-inline: 0.5rem;
+    }
+
+    .posts-header h1:focus {
+      outline: none;
+    }
+
+    .delete-dialog {
+      h2 {
+        margin-block: 0 0.75rem;
+        padding-inline: 0;
+        font-size: 1.5rem;
+        font-weight: bold;
+        text-align: start;
+      }
+
+      p {
+        margin-block: 0 1.5rem;
+        padding-inline: 0;
+      }
+
+      .dialog-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.5rem;
+      }
+
+      #delete-cancel {
+        border: 1px solid #eee5;
+        color: var(--site-text-color);
+        background-color: transparent;
+      }
+
+      #delete-confirm {
+        color: #fff;
+        background-color: #b3261e;
+      }
+    }
+
+    #posts-container {
+      display: grid;
+      gap: 1rem;
+      padding-inline: 0.5rem;
+    }
+
+    .admin-post-card {
+      display: grid;
+      gap: 0.75rem 1.5rem;
+
+      /* Keep the author line close to the title, as on the homepage. */
+      & > h2 {
+        margin-block-end: -0.5rem;
+      }
+
+      .post-meta {
+        margin-block: 0;
+      }
+
+      .post-preview {
+        margin-block: 0;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        color: color-mix(in srgb, var(--site-text-color) 85%, transparent);
+
+        &:empty {
+          display: none;
+        }
+      }
+
+      .controls {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+      }
+
+      .delete-post-button {
+        border: 1px solid #eee5;
+        color: var(--site-text-color);
+        background-color: transparent;
+      }
+
+      /* Wide screens: text on the left, buttons on the right. */
+      @media (min-width: 600px) {
+        grid-template-columns: 1fr auto;
+
+        > :not(.controls) {
+          grid-column: 1;
+        }
+
+        .controls {
+          grid-column: 2;
+          grid-row: 1 / span 3;
+        }
+      }
+    }
+  }
+</style>

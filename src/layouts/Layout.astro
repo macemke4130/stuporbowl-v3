@@ -388,6 +388,41 @@ const { contentWidth = "article" } = Astro.props;
   }
 
   @layer components {
+    /* A news post as a card: the homepage's Latest News and the admin post list. */
+    .post-card {
+      padding: 1.25rem 1.5rem;
+      border: 1px solid #eee3;
+      border-radius: var(--round);
+      background: color-mix(in srgb, var(--site-text-color) 4%, var(--site-background-color));
+      box-shadow: 0 0.25rem 1rem #0006;
+
+      /* The card has its own padding, so drop the global mobile padding-inline on headings and paragraphs. */
+      :is(h2, h3, p, ul, ol) {
+        padding-inline: 0;
+      }
+
+      /* The card's title. Headings inside a post body are styled by the page. */
+      & > h2 {
+        margin-block: 0 0.25rem;
+        text-align: start;
+        font-size: 1.5rem;
+        font-weight: bold;
+      }
+
+      /* Author and date share one muted line: "Posted by Name · Date". */
+      address,
+      time {
+        display: inline;
+        font-size: 0.875rem;
+        font-style: normal;
+        color: color-mix(in srgb, var(--site-text-color) 65%, transparent);
+      }
+
+      address + time::before {
+        content: "· ";
+      }
+    }
+
     #site-title {
       text-align: center;
       align-content: center;

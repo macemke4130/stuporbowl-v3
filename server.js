@@ -76,7 +76,7 @@ app.get("/api/health", (req, res) => {
 app.get("/api/posts", async (req, res) => {
   try {
     const sql = await query(
-      `select posts.id, posts.date_created, posts.title, posts.content, users.full_name as display_name from posts join users on posts.posted_by = users.id ORDER BY posts.date_created DESC;`,
+      `select posts.id, posts.date_created, posts.title, posts.content, users.full_name as display_name from posts join users on posts.posted_by = users.id WHERE COALESCE(posts.deleted, 0) = 0 ORDER BY posts.date_created DESC;`,
     );
 
     const postsWithFormattedDates = sql.map((post) => {
@@ -108,7 +108,7 @@ app.get("/api/post/:id", async (req, res) => {
   const postId = req.params.id;
 
   const sql = await query(
-    `select posts.date_created, posts.title, posts.content, posts.posted_by from posts join users on posts.posted_by = users.id where posts.id = ?`,
+    `select posts.date_created, posts.title, posts.content, posts.posted_by from posts join users on posts.posted_by = users.id where posts.id = ? AND COALESCE(posts.deleted, 0) = 0`,
     postId,
   );
 
@@ -269,7 +269,7 @@ app.get("/rss.xml", async (req, res) => {
   try {
     // 1. Fetch dynamic posts from MySQL
     const mysqlPostsRaw = await query(
-      `select posts.id, posts.date_created, posts.title, posts.content, users.full_name as display_name from posts join users on posts.posted_by = users.id ORDER BY posts.date_created DESC;`,
+      `select posts.id, posts.date_created, posts.title, posts.content, users.full_name as display_name from posts join users on posts.posted_by = users.id WHERE COALESCE(posts.deleted, 0) = 0 ORDER BY posts.date_created DESC;`,
     );
 
     const mysqlPosts = mysqlPostsRaw.map((post) => ({
