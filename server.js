@@ -116,11 +116,44 @@ app.get("/api/post/:id", async (req, res) => {
   });
 });
 
+// Columns a racer may fill in. Everything else (race_year, racer_number, racer_has_paid, ...) is set by the server or an admin.
+const registrationFields = [
+  "name",
+  "email",
+  "pronouns",
+  "birthday",
+  "twin_cities_local",
+  "origin_city",
+  "bike_type",
+  "race_type",
+  "gender_category",
+  "shirt_size",
+  "payment_method",
+  "racer_has_signed_waiver",
+];
+
 app.post("/api/registrations/2027", async (req, res) => {
   const raceYear = 2027;
 
+  // Build the column list on the server: keys from the request body would go into the SQL unescaped.
+  // Values must be plain strings or booleans, since mysql2 expands objects and arrays passed to `?`.
+  const body = req.body ?? {};
+  const registration = {};
+
+  for (const field of registrationFields) {
+    if (!Object.hasOwn(body, field)) continue;
+
+    const value = body[field];
+
+    if (typeof value !== "string" && typeof value !== "boolean") {
+      return res.status(400).json({ message: `Invalid value for ${field}.`, status: 400, data: null });
+    }
+
+    registration[field] = value;
+  }
+
   try {
-    const data = prepData(req.body);
+    const data = prepData(registration);
 
     // Pass your queries inside the transaction callback
     const result = await transaction(async (txQuery) => {

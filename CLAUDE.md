@@ -61,7 +61,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 - [server.js](server.js): app setup, the CORS list and these routes:
   - `GET /api/health`
   - `GET /api/posts` and `GET /api/post/:id`
-  - `POST /api/registrations/2027`: public. In a transaction, it increments `racer_counters` and inserts into `registrations`.
+  - `POST /api/registrations/2027`: public. It only accepts the columns in `registrationFields`, with string or boolean values, and returns 400 for anything else. In a transaction, it increments `racer_counters` and inserts into `registrations`. To add a form field, add the column to `registrationFields` too.
   - `POST /api/images/photo-data`: takes `{ filenames: [] }` and returns EXIF and GPS rows from `images.db` (SQLite through better-sqlite3, read-only). No page calls it yet.
   - `GET /rss.xml`: merges MySQL posts with `dist/static-posts.json`.
   - In production, it also serves `express.static("dist")` with a catch-all to `dist/index.html`.
@@ -94,7 +94,6 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 
 ## Known issues / gotchas
 
-- **SQL injection in `POST /api/registrations/2027` (public, no login):** it calls `prepData(req.body)`, so a client can inject SQL through the request's key names. Build the column list on the server, as `new-post` does.
 - **XSS:** `index.astro` (the public homepage) and `admin/edit-posts.astro` render post fields with `innerHTML`. Use `textContent` or `createElement`.
 - **The client sets the author:** `new-post` takes `posted_by` from the request body, which comes from `localStorage.id`. The JWT payload doesn't include the user's id yet; add it there and read it on the server.
 - **Undefined functions:** `showMessage` (in `edit-post.astro`), `showLoginFailure` (in `login.astro`) and `showPostFailure` (in `new-post.astro`) are called but never defined.
