@@ -6,7 +6,7 @@ type Organizer = {
 const { organizers } = Astro.props;
 ---
 
-<section aria-labelledby="organizer-title">
+<section aria-labelledby="organizer-title" class:list={[Astro.props.class]}>
   <h2 id="organizer-title">Race Organizers</h2>
   <ul>
     {

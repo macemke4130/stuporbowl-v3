@@ -31,7 +31,14 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 
 ### Frontend (`src/`), Astro, static output
 
-- [src/layouts/Layout.astro](src/layouts/Layout.astro): the single site layout.
+- [src/layouts/Layout.astro](src/layouts/Layout.astro): the site layout.
+  - **Page width:** by default `<main>` is limited to `--article-inline-size` (60ch) and centred, the same as the `Article` component. That rule sits in the `layout` cascade layer.
+  - To make one element full width on a 60ch page, give it the `.full-width` class.
+    - It works at any depth, and the rule is in the `utilities` layer, so it beats a component's own `max-inline-size`.
+    - `Hero`, `TextHero`, `Article`, `Submission` and `Organizers` pass a `class` prop to their root element, so `<TextHero class="full-width">` works.
+    - New components should do the same with `class:list={["their-class", Astro.props.class]}`.
+    - `<html>` has `overflow-x: clip`, so `100vw` elements don't cause sideways scrolling where scrollbars take up space.
+  - Pages with full-bleed heroes or wide layouts pass `<Layout contentWidth="full">`. That's every archive page (through `ArchiveRaceLayout` and on `archive/index.astro`) and the registration page.
   - `<head>` contains inline scripts that define the **page-wide globals** `api(path, method = "GET", body)`, `validateToken()` and `checkPermissions()`.
     - `api()` sends `Authorization: Bearer <localStorage.token>` on every request and returns the parsed JSON.
     - On load, the layout checks the token. If it's valid, it sets `data-user-logged-in`, `data-is-admin` or `data-is-organizer` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.

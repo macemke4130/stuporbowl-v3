@@ -2,7 +2,7 @@
 const { thing } = Astro.props;
 ---
 
-<div class="submission-wrapper">
+<div class:list={["submission-wrapper", Astro.props.class]}>
   <div class="submission">
     <h2>This {thing} is incomplete!</h2>
     <p>You can help by submitting any content whatsoever to the archive.</p>
