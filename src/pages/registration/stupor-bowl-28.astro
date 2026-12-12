@@ -2,6 +2,7 @@
 import Layout from "../../layouts/Layout.astro";
 import Hero from "../../components/Hero.astro";
 import Dialog from "../../components/Dialog.astro";
+import { currentRaceYear } from "../../data/currentRace.js";
 
 import billy from "../../../public/images/lake-billy-16-9-d.webp";
 ---
@@ -35,7 +36,7 @@ import billy from "../../../public/images/lake-billy-16-9-d.webp";
       </div>
     </div>
     <div id="form-wrapper">
-      <form id="registration" aria-labelledby="page-title">
+      <form id="registration" data-race-year={currentRaceYear} aria-labelledby="page-title">
         <label>
           <span>Name</span>
           <input id="fullname" name="name" type="text" autocomplete="on" required />
@@ -181,9 +182,9 @@ import billy from "../../../public/images/lake-billy-16-9-d.webp";
       </form>
     </div>
   </div>
-  <Dialog id="race-type-dialog">
+  <Dialog id="race-type-dialog" aria-labelledby="race-type-dialog-title" closedby="any" closeButton>
     <div class="text-container">
-      <h2>Stupor Bowl Race Types</h2>
+      <h2 id="race-type-dialog-title">Stupor Bowl Race Types</h2>
       <dl>
         <dt>Stupor</dt>
         <dd>
@@ -234,7 +235,8 @@ import billy from "../../../public/images/lake-billy-16-9-d.webp";
   };
 
   const newRegistrationAttempt = async (data) => {
-    const request = await api("registrations/2027", "POST", data);
+    // The year is written into the form at build time from src/data/currentRace.js.
+    const request = await api(`registrations/${registrationForm.dataset.raceYear}`, "POST", data);
 
     if (request.status === 200) {
       displaySuccessPage(request.data.racer_number);
@@ -340,6 +342,15 @@ import billy from "../../../public/images/lake-billy-16-9-d.webp";
             padding-inline: 1rem;
             padding-block: 0.5rem;
             font-size: 1.25rem;
+
+            span {
+              display: block;
+              transform: translateY(3px);
+
+              @media (min-width: 992px) {
+                transform: none;
+              }
+            }
 
             &:has(> input:checked) {
               background-color: var(--site-accent-color);

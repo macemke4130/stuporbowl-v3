@@ -374,6 +374,12 @@ const { contentWidth = "article" } = Astro.props;
       margin-inline: auto;
     }
 
+    /* <main> is a grid item of <body>, so by default it grows to fit wide content (like a table) instead of
+       letting that content scroll inside its own box. This keeps it at the page width. */
+    main {
+      min-inline-size: 0;
+    }
+
     main[data-content-width="article"] {
       --page-inline-size: var(--article-inline-size);
     }

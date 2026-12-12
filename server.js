@@ -7,6 +7,8 @@ import { fileURLToPath } from "url";
 import Database from "better-sqlite3";
 import { query, prepData, transaction } from "./dbConnect.js";
 import auth from "./auth.js";
+import racers from "./racers.js";
+import { currentRaceYear } from "./src/data/currentRace.js";
 import { sanitizePostContent } from "./postContent.js";
 
 const PORT = process.env.PORT || 3001;
@@ -34,6 +36,7 @@ app.use(cors(corsOptions));
 
 app.use(express.json());
 app.use(auth);
+app.use(racers);
 
 const humanReadableDate = (isoString) => {
   const date = new Date(isoString);
@@ -137,8 +140,9 @@ const registrationFields = [
   "racer_has_signed_waiver",
 ];
 
-app.post("/api/registrations/2027", async (req, res) => {
-  const raceYear = 2027;
+// Only the current race takes registrations. The year comes from src/data/currentRace.js.
+app.post(`/api/registrations/${currentRaceYear}`, async (req, res) => {
+  const raceYear = currentRaceYear;
 
   // Build the column list on the server: keys from the request body would go into the SQL unescaped.
   // Values must be plain strings or booleans, since mysql2 expands objects and arrays passed to `?`.

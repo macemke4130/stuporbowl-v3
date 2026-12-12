@@ -1,0 +1,399 @@
+---
+// One racer's registration: /admin/racer?id=<registrations.id>. Opened from a row on /admin/racers.
+// Reading needs read-racer; marking paid and saving changes need edit-racer (both checked by racers.js).
+import PrivateRoute from "../../components/privateRoute.astro";
+import Layout from "../../layouts/Layout.astro";
+import TextHero from "../../components/TextHero.astro";
+import FormMessage from "../../components/FormMessage.astro";
+import { currentRaceYear } from "../../data/currentRace.js";
+import { racerFields, racerLabels, racerOptions } from "../../data/racerFields.js";
+
+// Paid has its own button above the form, so it isn't a form field.
+const formFields = Object.entries(racerFields).filter(([column]) => column !== "racer_has_paid");
+---
+
+<Layout contentWidth="feature">
+  <PrivateRoute>
+    <div id="racer-page" data-current-race-year={currentRaceYear}>
+      <!-- Labels for the stored ENUM values ("venmo" → "Venmo"), from src/data/racerFields.js. -->
+      <script is:inline type="application/json" id="racer-labels" set:html={JSON.stringify(racerLabels)} />
+      <a id="back-to-racers" class="back-to-racers" href="/admin/racers">← {currentRaceYear} Racers</a>
+
+      <TextHero>
+        <h1 id="racer-title">Racer</h1>
+        <p id="racer-subtitle" class="racer-subtitle"></p>
+      </TextHero>
+
+      <FormMessage id="racer-load-message" />
+
+      <div id="racer-details" hidden>
+        <p id="racer-read-only-note" class="racer-note" hidden>Your account can view racers but not change them.</p>
+
+        <section class="racer-panel payment-panel" aria-labelledby="payment-title">
+          <h2 id="payment-title">Payment</h2>
+          <p class="payment-status"><span id="payment-status-text"></span></p>
+          <button type="button" id="toggle-paid-button" class="toggle-paid-button"></button>
+          <FormMessage id="payment-message" />
+        </section>
+
+        <section class="racer-panel" aria-labelledby="registration-title">
+          <h2 id="registration-title">Registration</h2>
+          <p class="racer-registered">Registered <time id="racer-registered"></time></p>
+
+          <form id="racer-form" novalidate>
+            <fieldset id="racer-fieldset">
+              <legend class="sr-only">Registration details</legend>
+              {
+                formFields.map(([column, field]) => (
+                  <div class:list={["racer-field", `racer-field-${field.type}`]}>
+                    {field.type === "boolean" ? (
+                      <label>
+                        <input type="checkbox" name={column} />
+                        <span>{field.label}</span>
+                      </label>
+                    ) : (
+                      <>
+                        <label for={`racer-${column}`}>{field.label}</label>
+                        {field.type === "enum" ? (
+                          <select id={`racer-${column}`} name={column} required>
+                            {racerOptions[column as keyof typeof racerOptions].map(([value, label]) => (
+                              <option value={value}>{label}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            id={`racer-${column}`}
+                            name={column}
+                            type={field.type}
+                            maxlength={field.maxLength}
+                            required={field.required}
+                            autocomplete="off"
+                          />
+                        )}
+                        {column === "origin_city" && <p class="racer-hint">Leave empty for Twin Cities locals.</p>}
+                      </>
+                    )}
+                  </div>
+                ))
+              }
+            </fieldset>
+            <button type="submit" id="save-racer-button">Save changes</button>
+            <FormMessage id="racer-form-message" />
+          </form>
+        </section>
+      </div>
+    </div>
+  </PrivateRoute>
+</Layout>
+
+<script is:inline>
+  const racerPage = document.querySelector("#racer-page");
+  const racerCurrentYear = Number(racerPage.dataset.currentRaceYear);
+  const racerLabels = JSON.parse(document.querySelector("#racer-labels").textContent);
+  const racerId = new URL(window.location.href).searchParams.get("id");
+  const backToRacers = document.querySelector("#back-to-racers");
+  const racerTitle = document.querySelector("#racer-title");
+  const racerSubtitle = document.querySelector("#racer-subtitle");
+  const racerLoadMessage = document.querySelector("#racer-load-message");
+  const racerDetails = document.querySelector("#racer-details");
+  const racerReadOnlyNote = document.querySelector("#racer-read-only-note");
+  const paymentStatusText = document.querySelector("#payment-status-text");
+  const togglePaidButton = document.querySelector("#toggle-paid-button");
+  const paymentMessage = document.querySelector("#payment-message");
+  const racerRegistered = document.querySelector("#racer-registered");
+  const racerForm = document.querySelector("#racer-form");
+  const racerFieldset = document.querySelector("#racer-fieldset");
+  const saveRacerButton = document.querySelector("#save-racer-button");
+  const racerFormMessage = document.querySelector("#racer-form-message");
+  const editableColumns = [...racerForm.elements].filter((element) => element.name).map((element) => element.name);
+
+  // The racer as last loaded or saved; changes are worked out against it.
+  let racer = null;
+
+  // link is optional: { href, text }.
+  const showMessage = (element, state, text, link) => {
+    element.dataset.state = state;
+    element.replaceChildren(text);
+
+    if (link) {
+      const linkElement = document.createElement("a");
+      linkElement.href = link.href;
+      linkElement.textContent = link.text;
+      element.append(" ", linkElement);
+    }
+  };
+
+  const clearMessage = (element) => {
+    delete element.dataset.state;
+    element.replaceChildren();
+  };
+
+  // The same wording for every failed save, so each case is handled once.
+  const showSaveFailure = (element, response) => {
+    if (!response) {
+      showMessage(element, "error", "Not saved: couldn't reach the server. Check your connection and try again.");
+    } else if (response.status === 401) {
+      showMessage(element, "error", "Not saved: your login has expired, or your account can't edit racers.", { href: "/login", text: "Log in again" });
+    } else if (response.status === 400) {
+      showMessage(element, "error", `Not saved: ${response.message}`);
+    } else if (response.status === 404) {
+      showMessage(element, "error", "Not saved: this racer doesn't exist anymore.");
+    } else {
+      showMessage(element, "error", "Not saved: something went wrong on the server. Try again in a moment.");
+    }
+  };
+
+  const fieldValue = (name) => {
+    const element = racerForm.elements[name];
+    return element.type === "checkbox" ? element.checked : element.value;
+  };
+
+  const renderRacer = () => {
+    const yearPath = racer.race_year === racerCurrentYear ? "/admin/racers" : `/admin/racers?year=${racer.race_year}`;
+    backToRacers.href = yearPath;
+    backToRacers.textContent = `← ${racer.race_year} Racers`;
+
+    racerTitle.textContent = `Racer #${racer.racer_number}`;
+    racerSubtitle.textContent = `${racer.name} · ${racer.race_year}`;
+    document.title = `#${racer.racer_number} ${racer.name} | Stupor Bowl`;
+
+    const paymentMethod = racerLabels.payment_method[racer.payment_method] ?? racer.payment_method;
+    paymentStatusText.textContent = racer.racer_has_paid ? `Paid (${paymentMethod})` : `Not paid yet (${paymentMethod})`;
+    paymentStatusText.dataset.paid = String(racer.racer_has_paid);
+    togglePaidButton.textContent = racer.racer_has_paid ? "Mark as not paid" : "Mark as paid";
+
+    const registered = new Date(racer.date_created);
+    racerRegistered.dateTime = racer.date_created;
+    racerRegistered.textContent = registered.toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" });
+
+    for (const name of editableColumns) {
+      const element = racerForm.elements[name];
+
+      if (element.type === "checkbox") {
+        element.checked = Boolean(racer[name]);
+      } else {
+        element.value = racer[name] ?? "";
+      }
+    }
+  };
+
+  // ---- Paid --------------------------------------------------------------------------------------
+
+  togglePaidButton.addEventListener("click", async () => {
+    const paid = !racer.racer_has_paid;
+
+    clearMessage(paymentMessage);
+    togglePaidButton.disabled = true;
+    togglePaidButton.textContent = "Saving...";
+
+    const response = await api(`racer/${encodeURIComponent(racerId)}`, "POST", { racer_has_paid: paid });
+
+    togglePaidButton.disabled = false;
+
+    if (response?.data) {
+      racer = response.data;
+      renderRacer();
+      showMessage(paymentMessage, "success", paid ? `Marked #${racer.racer_number} as paid.` : `Marked #${racer.racer_number} as not paid.`);
+      return;
+    }
+
+    renderRacer();
+    showSaveFailure(paymentMessage, response);
+  });
+
+  // ---- Registration details ------------------------------------------------------------------------
+
+  racerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (!racerForm.checkValidity()) {
+      racerForm.reportValidity();
+      return;
+    }
+
+    // Only send what changed.
+    const changes = {};
+
+    for (const name of editableColumns) {
+      const value = fieldValue(name);
+      const saved = racer[name] ?? "";
+
+      if (value !== saved) {
+        changes[name] = value;
+      }
+    }
+
+    if (Object.keys(changes).length === 0) {
+      showMessage(racerFormMessage, "success", "No changes to save.");
+      return;
+    }
+
+    clearMessage(racerFormMessage);
+    saveRacerButton.disabled = true;
+    saveRacerButton.textContent = "Saving...";
+
+    const response = await api(`racer/${encodeURIComponent(racerId)}`, "POST", changes);
+
+    saveRacerButton.disabled = false;
+    saveRacerButton.textContent = "Save changes";
+
+    if (response?.data) {
+      racer = response.data;
+      renderRacer();
+      showMessage(racerFormMessage, "success", "Changes saved.");
+      return;
+    }
+
+    showSaveFailure(racerFormMessage, response);
+  });
+
+  // ---- Loading ------------------------------------------------------------------------------------
+
+  (async () => {
+    if (!racerId) {
+      showMessage(racerLoadMessage, "error", "No racer was chosen.", { href: "/admin/racers", text: "Back to racers" });
+      return;
+    }
+
+    const [response, currentUser] = await Promise.all([api(`racer/${encodeURIComponent(racerId)}`), getCurrentUser()]);
+
+    if (!response) {
+      showMessage(racerLoadMessage, "error", "Couldn't reach the server. Reload the page to try again.");
+      return;
+    }
+
+    if (response.status === 401) {
+      showMessage(racerLoadMessage, "error", "Your account can't see racers, or your login has expired.", { href: "/login", text: "Log in again" });
+      return;
+    }
+
+    if (response.status === 404 || response.status === 400) {
+      showMessage(racerLoadMessage, "error", "This racer doesn't exist.", { href: "/admin/racers", text: "Back to racers" });
+      return;
+    }
+
+    if (!response.data) {
+      showMessage(racerLoadMessage, "error", "Couldn't load this racer because of a problem on the server. Reload the page to try again.");
+      return;
+    }
+
+    racer = response.data;
+    renderRacer();
+    racerDetails.hidden = false;
+
+    // Without edit-racer (index 8) or admin (index 0), show everything but don't offer changes. The server checks this too.
+    const permissions = currentUser?.data?.permissions ?? "";
+    const canEdit = permissions[0] === "1" || permissions[8] === "1";
+
+    if (!canEdit) {
+      racerReadOnlyNote.hidden = false;
+      racerFieldset.disabled = true;
+      togglePaidButton.disabled = true;
+      saveRacerButton.hidden = true;
+    }
+  })();
+</script>
+
+<style is:inline>
+  @layer components {
+    /* Inline (unscoped) because some content is filled in by the script above. */
+    #racer-page {
+      padding-inline: 0.5rem;
+
+      h1 {
+        font-size: clamp(2rem, 8vw, 3.5rem);
+        font-weight: bold;
+      }
+    }
+
+    .back-to-racers {
+      display: inline-block;
+      margin-block-start: 1.5rem;
+      color: inherit;
+    }
+
+    .racer-subtitle {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+
+    .racer-note {
+      padding-inline: 0;
+      color: color-mix(in srgb, var(--site-text-color) 75%, transparent);
+    }
+
+    .racer-panel {
+      margin-block-end: 1.5rem;
+      padding: 1.25rem 1.5rem;
+      border: 1px solid #eee3;
+      border-radius: var(--round);
+      background: color-mix(in srgb, var(--site-text-color) 4%, var(--site-background-color));
+
+      h2 {
+        margin-block: 0 0.75rem;
+        padding-inline: 0;
+        font-size: 1.5rem;
+        font-weight: bold;
+        text-align: start;
+      }
+
+      p {
+        padding-inline: 0;
+      }
+    }
+
+    .payment-status span {
+      font-size: 1.25rem;
+      font-weight: bold;
+
+      &[data-paid="true"] {
+        color: #6fcf7f;
+      }
+
+      &[data-paid="false"] {
+        color: #ff8a80;
+      }
+    }
+
+    .racer-registered {
+      margin-block: 0 1rem;
+      font-size: 0.875rem;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+    }
+
+    #racer-fieldset {
+      display: grid;
+      gap: 1rem;
+      margin: 0 0 1.25rem;
+      padding: 0;
+      border: none;
+
+      @media (min-width: 700px) {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .racer-field {
+      display: grid;
+      gap: 0.25rem;
+      align-content: start;
+
+      input:not([type="checkbox"]),
+      select {
+        inline-size: 100%;
+      }
+    }
+
+    .racer-field-boolean label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .racer-hint {
+      margin: 0;
+      font-size: 0.8rem;
+      color: color-mix(in srgb, var(--site-text-color) 65%, transparent);
+    }
+  }
+</style>

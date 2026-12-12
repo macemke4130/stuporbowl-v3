@@ -326,4 +326,7 @@ router.get(`${apiRoute}/admin/me`, async (req, res) => {
 
 (async () => {})();
 
+// racers.js uses authorizeRequest for its own routes.
+export { authorizeRequest };
+
 export default router;

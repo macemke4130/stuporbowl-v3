@@ -64,6 +64,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - `header` has `position: relative; z-index: 100`, so its menus cover the page. Keep page and component `z-index` values below 100.
   - Scripts at the end of the file wire up the hamburger menu and the `.logout-button`s.
   - It holds **all global CSS** in `<style is:global>`:
+    - `main { min-inline-size: 0 }`: `<main>` is a grid item of `<body>`, so without it wide content such as a table would widen the whole page instead of scrolling in its own box.
     - `.post-card`, the news card used by the homepage's Latest News and the admin post list. Pages add only their own extras.
     - design tokens in `:root` (`--site-*`, `--article-inline-size`, and so on)
     - the custom `sb` font (`src/assets/fonts/*.woff`)
@@ -91,11 +92,24 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
       - The desktop flyout uses three columns.
     - Adding a race folder adds it to the menu. If a folder has no matching entry in `races.ts`, the build fails.
   - `articles/`: code of conduct, FAQ and mission statement.
-  - `registration/stupor-bowl-28.astro`: the racer sign-up form, which posts to `/api/registrations/2027`.
+  - `registration/stupor-bowl-28.astro`: the racer sign-up form. It posts to `/api/registrations/<year>`, with the year written into the form's `data-race-year` at build time.
+  - **The current race year** is `currentRaceYear` in [src/data/currentRace.js](src/data/currentRace.js), plain JavaScript because `server.js` imports it too. The registration route, the registration form and the racers page all read it. Change it once a year.
   - `login.astro` and `admin/`: dashboard, new post, list posts (`edit-posts.astro`: cards with Edit and Delete; Delete asks for confirmation in a `Dialog`) and edit post. New post and edit post use `RichTextEditor` for the content.
+    - `admin/racers.astro`: the registered racers for `currentRaceYear`, or `?year=YYYY`.
+      - The page has a `TextHero` ("2027 Racers"), links to every year with registrations ("No Previous Years" when there are none), and a summary: count, paid, waivers, race types and shirt sizes.
+      - It has a search box and a table: racer number, name, email, pronouns, bike, race and category.
+      - Year links update the address with `history.pushState` and reload the table.
+      - Sorting (click a header; click again to reverse) and searching happen in the browser and never call the API.
+      - Clicking a row opens that racer. The name is also a real link, for keyboard users.
+      - On small screens the table scrolls inside its own box, with the number and name columns pinned.
+    - `admin/racer.astro?id=<registrations.id>`: everything about one racer.
+      - A **Mark as paid / Mark as not paid** button saves `racer_has_paid` straight away.
+      - The form for the other registration fields is generated from `racerFields`, and saves only the fields that changed.
+      - Without `edit-racer`, the page is read-only.
+    - [src/data/racerFields.js](src/data/racerFields.js) (plain JavaScript, shared with `racers.js`) lists the editable `registrations` columns with their rules, plus `racerOptions` and `racerLabels` for the ENUM columns (`"single-speed"` → "Single Speed"). The pages get the labels as JSON in a `<script type="application/json" id="racer-labels">`. Keep the options in step with the table's ENUMs.
   - `404.astro`.
 - **Components** ([src/components/](src/components/)):
-  - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Organizers`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper that passes every attribute, such as `id`, `aria-labelledby` and `closedby`, through to the `<dialog>`).
+  - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Organizers`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper that passes every attribute, such as `id`, `aria-labelledby` and `closedby`, through to the `<dialog>`; `closeButton` adds a × close button that works without script).
   - [FormMessage](src/components/FormMessage.astro): a form's success or failure message, a `role="status"` paragraph that stays in the page while empty so screen readers announce it when filled. Scripts set `dataset.state` to `"success"` or `"error"` and fill it with `replaceChildren(text, optionalLink)`. Used by login, new post and edit post.
   - [RichTextEditor](src/components/RichTextEditor.astro): a Tiptap editor wrapped in a `<rich-text-editor>` custom element. Use it like a textarea: `<RichTextEditor id="post-content" label="Content" />`, then read and write HTML through the element's `.value`, which is `""` when empty.
     - The toolbar offers bold, italic, link, H2, H3, quote, bulleted and numbered lists, undo and redo. It follows the ARIA toolbar pattern: one Tab stop, then arrow keys, Home and End.
@@ -128,11 +142,19 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `GET /api/health`
   - `GET /api/posts` and `GET /api/post/:id`. Both run `content` through `sanitizePostContent()` before sending it.
   - **Posts are soft-deleted.** `posts.deleted` (`tinyint(1)`, nullable, default 0) marks a deleted post; rows are never removed. Every query that reads posts (both routes above, `/rss.xml`) or edits them (`edit-post`) must filter with `COALESCE(posts.deleted, 0) = 0`. To restore a post, set `deleted = 0` in MySQL.
-  - `POST /api/registrations/2027`: public. It only accepts the columns in `registrationFields`, with string or boolean values, and returns 400 for anything else. In a transaction, it increments `racer_counters` and inserts into `registrations`. To add a form field, add the column to `registrationFields` too.
+  - `POST /api/registrations/<currentRaceYear>`: public. It only accepts the columns in `registrationFields`, with string or boolean values, and returns 400 for anything else. In a transaction, it increments `racer_counters` and inserts into `registrations`. To add a form field, add the column to `registrationFields` too.
   - `POST /api/images/photo-data`: takes `{ filenames: [] }` and returns EXIF and GPS rows from `images.db` (SQLite through better-sqlite3, read-only). No page calls it yet.
   - `GET /rss.xml`: merges MySQL posts with `dist/static-posts.json`.
   - Any unmatched `/api` path returns a JSON 404. This handler must stay after every API route.
   - In production, it also serves `express.static("dist")`. Anything else gets `dist/404.html` with status 404; this handler must stay last. There is no single-page-app fallback, because every page is its own HTML file.
+- [racers.js](racers.js): an Express router for registered racers, mounted after `auth.js`. Every route needs a login.
+  - `GET /api/racers/years`: the years that have registrations, newest first. It is declared before `/:race_year`.
+  - `GET /api/racers/:race_year`: every racer for that year, by racer number.
+  - `GET /api/racer/:id`: one racer by `registrations.id`; `status: 404` if missing.
+  - `POST /api/racer/:id`: updates any columns in `racerFields`; send only the ones that change. Each value is checked (type, length, email shape, real date, ENUM option) and anything invalid gets `status: 400` with nothing saved. Unknown keys, `racer_number` and `race_year` are ignored. Empty optional fields (`origin_city`) are stored as NULL. It returns the updated racer.
+  - Reading needs `read-racer`; updating needs `edit-racer`. It uses `authorizeRequest`, exported from `auth.js`.
+  - Responses send `birthday` as `YYYY-MM-DD` (formatted in SQL so time zones can't shift it) and the BOOL columns as real booleans.
+  - `registrationFields` in `server.js`, for public sign-ups, is a separate list from `racerFields`.
 - [auth.js](auth.js): an Express router mounted at the top level.
   - Routes: `/api/admin/login-attempt`, `logout`, `me` (GET), `new-user`, `new-post`, `edit-post` and `delete-post`.
   - `delete-post` takes `{ postId }`, needs the `delete-post` permission, and sets `deleted = 1`. It returns `data.affectedRows`: 1 if it deleted the post, 0 if the post doesn't exist or was already deleted. A `postId` that isn't a positive integer gets `status: 400`.

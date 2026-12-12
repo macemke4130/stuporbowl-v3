@@ -1,0 +1,557 @@
+---
+// Registered racers for one year: the current race by default, or ?year=YYYY.
+// Data comes from GET /api/racers/:race_year (racers.js), which needs the read-racer permission.
+// Sorting and searching happen in the browser; they never call the API.
+import PrivateRoute from "../../components/privateRoute.astro";
+import Layout from "../../layouts/Layout.astro";
+import TextHero from "../../components/TextHero.astro";
+import { currentRaceYear } from "../../data/currentRace.js";
+import { racerLabels } from "../../data/racerFields.js";
+
+// [column, header text]. The table shows these; the racer page shows everything.
+const tableColumns = [
+  ["racer_number", "#"],
+  ["name", "Name"],
+  ["email", "Email"],
+  ["pronouns", "Pronouns"],
+  ["bike_type", "Bike"],
+  ["race_type", "Race"],
+  ["gender_category", "Category"],
+];
+---
+
+<Layout contentWidth="feature">
+  <PrivateRoute>
+    <div id="racers-page" data-current-race-year={currentRaceYear}>
+      <!-- Labels for the stored ENUM values ("single-speed" → "Single Speed"), from src/data/racerFields.js. -->
+      <script is:inline type="application/json" id="racer-labels" set:html={JSON.stringify(racerLabels)} />
+      <TextHero>
+        <h1 id="racers-title">{currentRaceYear} Racers</h1>
+      </TextHero>
+
+      <nav class="race-years" aria-label="Registration years">
+        <ul class="race-years-list"></ul>
+        <p class="race-years-empty" hidden>No Previous Years</p>
+      </nav>
+
+      <dl class="racers-summary" hidden></dl>
+
+      <div class="racers-search">
+        <label for="racer-search">Search racers</label>
+        <input id="racer-search" type="search" autocomplete="off" spellcheck="false" />
+      </div>
+
+      <p id="racers-status" class="racers-status" role="status">Loading racers...</p>
+
+      <!-- Focusable so keyboard users can scroll the table sideways on small screens. -->
+      <div class="racers-table-wrapper" role="region" aria-labelledby="racers-caption" tabindex="0" hidden>
+        <table id="racers-table">
+          <caption id="racers-caption" class="sr-only">{currentRaceYear} racers</caption>
+          <thead>
+            <tr>
+              {
+                tableColumns.map(([column, header]) => (
+                  <th scope="col" data-column={column} aria-sort={column === "racer_number" ? "ascending" : undefined}>
+                    <button type="button" class="sort-button">
+                      {column === "racer_number" ? <span aria-hidden="true">#</span> : header}
+                      {column === "racer_number" && <span class="sr-only">Racer number</span>}
+                      <span class="sort-indicator" aria-hidden="true" />
+                    </button>
+                  </th>
+                ))
+              }
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </PrivateRoute>
+</Layout>
+
+<script is:inline>
+  const racersPage = document.querySelector("#racers-page");
+  const racersCurrentYear = Number(racersPage.dataset.currentRaceYear);
+  const racerLabels = JSON.parse(document.querySelector("#racer-labels").textContent);
+  const racersTitle = document.querySelector("#racers-title");
+  const racersCaption = document.querySelector("#racers-caption");
+  const raceYearsList = document.querySelector(".race-years-list");
+  const raceYearsEmpty = document.querySelector(".race-years-empty");
+  const racersSummary = document.querySelector(".racers-summary");
+  const racerSearch = document.querySelector("#racer-search");
+  const racersStatus = document.querySelector("#racers-status");
+  const racersTableWrapper = document.querySelector(".racers-table-wrapper");
+  const racersTableBody = document.querySelector("#racers-table tbody");
+  const sortHeaders = [...document.querySelectorAll("#racers-table th[data-column]")];
+  const tableColumns = sortHeaders.map((header) => header.dataset.column);
+
+  let racers = [];
+  let registrationYears = [];
+  let sortColumn = "racer_number";
+  let sortDirection = "ascending";
+
+  const selectedYear = () => {
+    const year = Number(new URL(window.location.href).searchParams.get("year"));
+    return Number.isInteger(year) && year > 0 ? year : racersCurrentYear;
+  };
+
+  // What people see for a value: labels for ENUM columns, the value itself otherwise.
+  const displayValue = (racer, column) => racerLabels[column]?.[racer[column]] ?? String(racer[column] ?? "");
+
+  const setStatus = (text) => {
+    racersStatus.textContent = text;
+  };
+
+  // ---- Year links -----------------------------------------------------------------------------
+
+  const renderYears = () => {
+    const year = selectedYear();
+    const years = [...new Set([racersCurrentYear, year, ...registrationYears])].sort((a, b) => b - a);
+    const hasPreviousYears = years.some((y) => y !== racersCurrentYear);
+
+    raceYearsEmpty.hidden = hasPreviousYears;
+    raceYearsList.hidden = !hasPreviousYears;
+    raceYearsList.replaceChildren();
+
+    if (!hasPreviousYears) {
+      return;
+    }
+
+    for (const y of years) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = y === racersCurrentYear ? "/admin/racers" : `/admin/racers?year=${y}`;
+      link.textContent = String(y);
+      link.dataset.year = String(y);
+
+      if (y === year) {
+        link.setAttribute("aria-current", "page");
+      }
+
+      item.append(link);
+      raceYearsList.append(item);
+    }
+  };
+
+  // Year links change the address and reload the table without leaving the page.
+  raceYearsList.addEventListener("click", (event) => {
+    const link = event.target.closest("a[data-year]");
+
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+
+    event.preventDefault();
+
+    if (link.getAttribute("aria-current") !== "page") {
+      history.pushState(null, "", link.href);
+      loadYear();
+    }
+  });
+
+  window.addEventListener("popstate", () => loadYear());
+
+  // ---- Summary --------------------------------------------------------------------------------
+
+  const countBy = (column) => {
+    const counts = Object.fromEntries(Object.keys(racerLabels[column]).map((value) => [value, 0]));
+
+    for (const racer of racers) {
+      counts[racer[column]] = (counts[racer[column]] ?? 0) + 1;
+    }
+
+    return Object.entries(counts)
+      .map(([value, count]) => `${racerLabels[column][value] ?? value} ${count}`)
+      .join(" · ");
+  };
+
+  const renderSummary = () => {
+    racersSummary.hidden = racers.length === 0;
+
+    if (racers.length === 0) {
+      racersSummary.replaceChildren();
+      return;
+    }
+
+    const paid = racers.filter((racer) => racer.racer_has_paid).length;
+    const waivers = racers.filter((racer) => racer.racer_has_signed_waiver).length;
+
+    const rows = [
+      ["Racers", String(racers.length)],
+      ["Paid", `${paid} paid · ${racers.length - paid} not paid`],
+      ["Waivers", `${waivers} signed · ${racers.length - waivers} missing`],
+      ["Race", countBy("race_type")],
+      ["Shirts", countBy("shirt_size")],
+    ];
+
+    racersSummary.replaceChildren(
+      ...rows.map(([term, detail]) => {
+        const group = document.createElement("div");
+        const termElement = document.createElement("dt");
+        const detailElement = document.createElement("dd");
+        termElement.textContent = term;
+        detailElement.textContent = detail;
+        group.append(termElement, detailElement);
+        return group;
+      }),
+    );
+  };
+
+  // ---- Table: sort, search, render --------------------------------------------------------------
+
+  const compareRacers = (a, b) => {
+    const direction = sortDirection === "ascending" ? 1 : -1;
+
+    if (sortColumn === "racer_number") {
+      return (a.racer_number - b.racer_number) * direction;
+    }
+
+    const byColumn = displayValue(a, sortColumn).localeCompare(displayValue(b, sortColumn), undefined, { sensitivity: "base" });
+
+    // Ties keep racer-number order.
+    return byColumn * direction || a.racer_number - b.racer_number;
+  };
+
+  const matchesSearch = (racer, words) => {
+    const text = tableColumns.map((column) => displayValue(racer, column)).join(" ").toLowerCase();
+    return words.every((word) => text.includes(word));
+  };
+
+  const renderTable = () => {
+    const words = racerSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const visible = racers.filter((racer) => matchesSearch(racer, words)).sort(compareRacers);
+
+    racersTableBody.replaceChildren(
+      ...visible.map((racer) => {
+        const row = document.createElement("tr");
+        row.dataset.href = `/admin/racer?id=${encodeURIComponent(racer.id)}`;
+
+        for (const column of tableColumns) {
+          const cell = document.createElement(column === "racer_number" ? "th" : "td");
+
+          if (column === "racer_number") {
+            cell.scope = "row";
+          }
+
+          // The name is a real link, so the row works with a keyboard and screen readers too.
+          if (column === "name") {
+            const link = document.createElement("a");
+            link.href = row.dataset.href;
+            link.textContent = racer.name;
+            cell.append(link);
+          } else {
+            cell.textContent = displayValue(racer, column);
+          }
+
+          row.append(cell);
+        }
+
+        return row;
+      }),
+    );
+
+    for (const header of sortHeaders) {
+      if (header.dataset.column === sortColumn) {
+        header.setAttribute("aria-sort", sortDirection);
+      } else {
+        header.removeAttribute("aria-sort");
+      }
+    }
+
+    if (racers.length === 0) {
+      setStatus(`No racers registered for ${selectedYear()} yet.`);
+    } else if (words.length > 0) {
+      setStatus(`Showing ${visible.length} of ${racers.length} racers.`);
+    } else {
+      setStatus(`${racers.length} racers.`);
+    }
+
+    racersTableWrapper.hidden = visible.length === 0;
+  };
+
+  // Clicking a header sorts by it; clicking the sorted header again reverses the order.
+  for (const header of sortHeaders) {
+    header.querySelector(".sort-button").addEventListener("click", () => {
+      const column = header.dataset.column;
+      sortDirection = column === sortColumn && sortDirection === "ascending" ? "descending" : "ascending";
+      sortColumn = column;
+      renderTable();
+    });
+  }
+
+  racerSearch.addEventListener("input", renderTable);
+
+  // A click anywhere on a row opens that racer. Clicks on the name link, and drag-selecting text, are left alone.
+  racersTableBody.addEventListener("click", (event) => {
+    const row = event.target.closest("tr[data-href]");
+
+    if (!row || event.target.closest("a") || window.getSelection()?.toString()) {
+      return;
+    }
+
+    if (event.metaKey || event.ctrlKey) {
+      window.open(row.dataset.href, "_blank");
+    } else {
+      window.location.href = row.dataset.href;
+    }
+  });
+
+  // ---- Loading ----------------------------------------------------------------------------------
+
+  const loadYear = async () => {
+    const year = selectedYear();
+
+    racersTitle.textContent = `${year} Racers`;
+    racersCaption.textContent = `${year} racers`;
+    document.title = `${year} Racers | Stupor Bowl`;
+    renderYears();
+
+    racers = [];
+    renderSummary();
+    racersTableWrapper.hidden = true;
+    setStatus("Loading racers...");
+
+    const response = await api(`racers/${year}`);
+
+    // Another year was picked while this one loaded.
+    if (year !== selectedYear()) {
+      return;
+    }
+
+    if (!response) {
+      setStatus("Couldn't reach the server. Reload the page to try again.");
+      return;
+    }
+
+    if (response.status === 401) {
+      setStatus("Your account can't see racers, or your login has expired.");
+      return;
+    }
+
+    if (!response.data) {
+      setStatus("Couldn't load racers because of a problem on the server. Reload the page to try again.");
+      return;
+    }
+
+    racers = response.data;
+    renderSummary();
+    renderTable();
+  };
+
+  (async () => {
+    loadYear();
+
+    const response = await api("racers/years");
+
+    if (response?.data) {
+      registrationYears = response.data;
+      renderYears();
+    }
+  })();
+</script>
+
+<style is:inline>
+  @layer components {
+    /* Inline (unscoped) because the rows, links and summary are built by the script above. */
+    #racers-page {
+      padding-inline: 0.5rem;
+
+      h1 {
+        font-size: clamp(2rem, 8vw, 3.5rem);
+        font-weight: bold;
+      }
+    }
+
+    .race-years {
+      margin-block-end: 1.5rem;
+      text-align: center;
+
+      ul {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        margin: 0;
+      }
+
+      a {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid #eee5;
+        border-radius: var(--round);
+        font-size: 0.875rem;
+        font-weight: bold;
+        text-decoration: none;
+        color: var(--site-text-color);
+
+        &:hover {
+          background-color: #fff2;
+        }
+
+        &[aria-current="page"] {
+          border-color: #fff;
+          color: var(--site-background-color);
+          background-color: #fff;
+        }
+      }
+
+      .race-years-empty {
+        margin: 0;
+        padding-inline: 0;
+        font-size: 0.875rem;
+        color: color-mix(in srgb, var(--site-text-color) 65%, transparent);
+      }
+    }
+
+    .racers-summary {
+      display: grid;
+      gap: 0.25rem;
+      margin-block: 0 1.5rem;
+      padding: 1rem 1.25rem;
+      border: 1px solid #eee3;
+      border-radius: var(--round);
+      background: color-mix(in srgb, var(--site-text-color) 4%, var(--site-background-color));
+
+      div {
+        display: grid;
+        grid-template-columns: 5rem 1fr;
+        gap: 1rem;
+      }
+
+      dt {
+        font-weight: bold;
+      }
+
+      dd {
+        margin: 0;
+      }
+    }
+
+    .racers-search {
+      margin-block-end: 0.5rem;
+
+      input {
+        inline-size: 100%;
+      }
+    }
+
+    .racers-status {
+      margin-block: 0 0.75rem;
+      padding-inline: 0;
+      font-size: 0.875rem;
+      color: color-mix(in srgb, var(--site-text-color) 75%, transparent);
+    }
+
+    .racers-table-wrapper {
+      overflow-x: auto;
+      border: 1px solid #eee3;
+      border-radius: var(--round);
+
+      &:focus-visible {
+        outline: 2px solid var(--site-text-color);
+        outline-offset: 2px;
+      }
+    }
+
+    #racers-table {
+      --racer-number-column: 3.5rem;
+      inline-size: 100%;
+      border-collapse: collapse;
+      white-space: nowrap;
+
+      th,
+      td {
+        padding: 0.6rem 0.75rem;
+        text-align: start;
+        border-block-end: 1px solid #eee2;
+        background: var(--site-background-color);
+      }
+
+      thead th {
+        padding: 0;
+        background: color-mix(in srgb, var(--site-text-color) 8%, var(--site-background-color));
+      }
+
+      tbody tr:last-child > * {
+        border-block-end: none;
+      }
+
+      /* Racer number and name stay visible while the table scrolls sideways. */
+      tr > :nth-child(1) {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+        inline-size: var(--racer-number-column);
+        min-inline-size: var(--racer-number-column);
+      }
+
+      tr > :nth-child(2) {
+        position: sticky;
+        inset-inline-start: var(--racer-number-column);
+        z-index: 1;
+        box-shadow: 1px 0 0 #eee3;
+      }
+
+      .sort-button {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        inline-size: 100%;
+        min-block-size: 2.75rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0;
+        font-weight: bold;
+        text-align: start;
+        color: var(--site-text-color);
+        background: transparent;
+
+        &:hover {
+          background-color: #fff1;
+        }
+      }
+
+      .sort-indicator::after {
+        content: "↕";
+        opacity: 0.35;
+      }
+
+      th[aria-sort="ascending"] .sort-indicator::after {
+        content: "▲";
+        opacity: 1;
+      }
+
+      th[aria-sort="descending"] .sort-indicator::after {
+        content: "▼";
+        opacity: 1;
+      }
+
+      tbody tr {
+        cursor: pointer;
+
+        &:hover > * {
+          background: color-mix(in srgb, var(--site-text-color) 8%, var(--site-background-color));
+        }
+      }
+
+      tbody th {
+        font-weight: bold;
+      }
+
+      /* "Trans and Gender Non Conforming" is long; let the category wrap instead of widening the table. */
+      tbody td:last-child {
+        min-inline-size: 9rem;
+        white-space: normal;
+      }
+
+      a {
+        color: inherit;
+      }
+    }
+  }
+</style>
