@@ -1,6 +1,7 @@
 ---
 import Layout from "../../../layouts/Layout.astro";
 import Submission from "../../../components/Submission.astro";
+import TextHero from "../../../components/TextHero.astro";
 
 const raceResults = [
   { place: 1, name: "Mark - MBMA" },
@@ -100,5 +101,9 @@ const raceResults = [
 ---
 
 <Layout>
+  <TextHero>
+    <h1>Stupor Bowl 1</h1>
+    <time datetime="1998-01-24">January 24th, 1998</time>
+  </TextHero>
   <Submission thing={"article"} />
 </Layout>

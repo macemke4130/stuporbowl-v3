@@ -49,7 +49,10 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - The site is dark themed, uses logical properties (`inline-size`, `margin-block`) and is mobile first, with the main breakpoint at 992px.
 - **Pages** ([src/pages/](src/pages/)):
   - `index.astro`: the Stupor Bowl 28 hero (Feb 13 2027) plus "Latest News" from `GET /api/posts`.
-  - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page, and race pages with missing content use `<Submission>`.
+  - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page. `stupor-bowl-3` is the template:
+    - Each page starts with a hero: `<TextHero>`, or `<Hero>` when there's a background image.
+    - The hero holds `<h1>Stupor Bowl N</h1>` and `<time datetime="YYYY-MM-DD">Month Dth, YYYY</time>`. These are written statically in each page, using the dates from `races.ts`.
+    - Pages with missing content end with `<Submission>`, placed after the hero.
     - Every race's number, date and optional title live in [src/data/races.ts](src/data/races.ts). The overview page (`archive/index.astro`) lists all of them, and keeps its card images in a map keyed by race number.
     - The nav's **Archive** button opens a menu that `SiteNavigation.astro` builds when the site builds: a "See all" link, then one link per `archive/stupor-bowl-N/` folder, newest first.
       - Each link is `<span class="race-number">Stupor Bowl N</span> <span class="race-year">YYYY</span>`. The year sits on its own line at 80% size.
