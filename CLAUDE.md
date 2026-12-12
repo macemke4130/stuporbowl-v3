@@ -55,6 +55,9 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 - **RSS:** `generate-rss-manifest.js` scans `dist/articles` and `dist/archive` after the build. A page is skipped if it has no `<h1>`, and it gets a date only if it has `<time id="date-published" datetime="...">`; see `articles/faq.astro`. Pages without that tag still appear in the feed, dated 1970.
 - **Client code convention:** page scripts are `<script is:inline>`, unbundled. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `validateToken`, `checkPermissions`, `logoutButtons`, `hamburgerButton`, …) in page scripts.
 - **Styling:** component-scoped `<style>` blocks with native CSS nesting. No Tailwind or CSS framework.
+  - Wrap the rules in each page or component `<style>` block in `@layer components { … }`, as in `registration/stupor-bowl-28.astro`.
+  - `Layout.astro` sets the layer order in a `<style is:inline>` at the top of `<head>`, before any bundled CSS. Astro outputs CSS in import order, so without that tag, a page that imports a component before `Layout` would make `components` the lowest-priority layer. Keep the tag first in `<head>`. With it in place, `components` rules beat `reset` and `defaults` and lose to `utilities` and `overrides`.
+  - Rules outside any layer beat every layered rule, so don't leave new rules unlayered. One unlayered global rule already exists: `button.link` in `Layout.astro`.
 
 ### Backend (repo root), Express 5 (ESM)
 

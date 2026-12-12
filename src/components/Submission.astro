@@ -14,34 +14,36 @@ const { thing } = Astro.props;
   </div>
 </div>
 <style>
-  .submission-wrapper {
-    padding: 0.5rem;
-  }
+  @layer components {
+    .submission-wrapper {
+      padding: 0.5rem;
+    }
 
-  .submission {
-    padding: 2rem;
-    margin-block: 2rem;
-    border-radius: var(--round);
-    align-content: center;
-    padding-inline: 1rem;
-    max-inline-size: var(--article-inline-size);
-    margin-inline: auto;
-    text-align: center;
-    text-wrap: balance;
-    background-color: var(--primary-button-color);
-    color: #fff;
-
-    p {
+    .submission {
+      padding: 2rem;
+      margin-block: 2rem;
+      border-radius: var(--round);
+      align-content: center;
+      padding-inline: 1rem;
+      max-inline-size: var(--article-inline-size);
+      margin-inline: auto;
+      text-align: center;
       text-wrap: balance;
-    }
+      background-color: var(--primary-button-color);
+      color: #fff;
 
-    h2 {
-      font-size: 2rem;
-      margin-block-end: 0.25rem;
-    }
+      p {
+        text-wrap: balance;
+      }
 
-    .button {
-      margin-block-end: 0;
+      h2 {
+        font-size: 2rem;
+        margin-block-end: 0.25rem;
+      }
+
+      .button {
+        margin-block-end: 0;
+      }
     }
   }
 </style>

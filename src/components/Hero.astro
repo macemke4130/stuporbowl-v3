@@ -25,47 +25,49 @@ const { background } = Astro.props;
 </div>
 
 <style>
-  .hero {
-    inline-size: 100vw;
-    block-size: 60vh;
-    display: grid;
-    align-items: end;
-    margin-block-end: 3rem;
-
-    & > * {
-      grid-area: 1 / -1;
-    }
-
-    .background-container {
+  @layer components {
+    .hero {
+      inline-size: 100vw;
+      block-size: 60vh;
       display: grid;
       align-items: end;
+      margin-block-end: 3rem;
 
       & > * {
         grid-area: 1 / -1;
       }
 
-      & .gradient {
-        block-size: 50%;
-        background: linear-gradient(transparent 0%, var(--site-background-color) 99%);
+      .background-container {
+        display: grid;
+        align-items: end;
+
+        & > * {
+          grid-area: 1 / -1;
+        }
+
+        & .gradient {
+          block-size: 50%;
+          background: linear-gradient(transparent 0%, var(--site-background-color) 99%);
+        }
+
+        .background {
+          block-size: 60vh;
+          inline-size: 100vw;
+          object-fit: cover;
+        }
       }
 
-      .background {
-        block-size: 60vh;
-        inline-size: 100vw;
-        object-fit: cover;
-      }
-    }
+      .text-container {
+        padding-block-end: 2rem;
+        padding-inline: 1rem;
+        text-wrap: balance;
+        text-align: center;
+        -webkit-text-stroke: 3px black;
+        paint-order: stroke;
 
-    .text-container {
-      padding-block-end: 2rem;
-      padding-inline: 1rem;
-      text-wrap: balance;
-      text-align: center;
-      -webkit-text-stroke: 3px black;
-      paint-order: stroke;
-
-      time {
-        font-size: 2rem;
+        time {
+          font-size: 2rem;
+        }
       }
     }
   }

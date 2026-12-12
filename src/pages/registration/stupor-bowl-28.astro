@@ -250,105 +250,107 @@ import billy from "../../../public/images/lake-billy-16-9-d.webp";
 </script>
 
 <style>
-  #form-columns {
-    --form-padding: 1.5rem;
-    --legend-bump: 0.25rem;
+  @layer components {
+    #form-columns {
+      --form-padding: 1.5rem;
+      --legend-bump: 0.25rem;
 
-    @media (min-width: 992px) {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 2rem;
-    }
-
-    label:has(:is(input[type="text"], input[type="email"], input[type="date"]):not(fieldset input)) {
-      margin-block-end: var(--form-padding);
-    }
-
-    #text-container {
-      padding-block-end: 1rem;
-    }
-
-    label,
-    legend {
-      font-size: 1.25rem;
-    }
-
-    fieldset {
-      margin-block: var(--form-padding);
-      padding-block: calc(var(--form-padding) * 0.6);
-      padding-inline: calc(var(--form-padding) * 0.6);
-
-      label:has(:is(input[type="text"], input[type="email"], input[type="date"])) {
-        margin-block-start: var(--form-padding);
+      @media (min-width: 992px) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
       }
 
-      legend {
-        padding-inline: 0.3rem;
-        transform: translateY(calc(var(--legend-bump) * -1));
-        margin-block: calc(var(--legend-bump) * -1);
-      }
-
-      .radio-group-description {
+      label:has(:is(input[type="text"], input[type="email"], input[type="date"]):not(fieldset input)) {
         margin-block-end: var(--form-padding);
       }
 
-      .field-learn-more-container {
-        margin-block-start: 1rem;
-        display: flex;
-        justify-content: end;
+      #text-container {
+        padding-block-end: 1rem;
+      }
 
-        .learn-more {
-          font-size: 0.8em;
+      label,
+      legend {
+        font-size: 1.25rem;
+      }
+
+      fieldset {
+        margin-block: var(--form-padding);
+        padding-block: calc(var(--form-padding) * 0.6);
+        padding-inline: calc(var(--form-padding) * 0.6);
+
+        label:has(:is(input[type="text"], input[type="email"], input[type="date"])) {
+          margin-block-start: var(--form-padding);
+        }
+
+        legend {
+          padding-inline: 0.3rem;
+          transform: translateY(calc(var(--legend-bump) * -1));
+          margin-block: calc(var(--legend-bump) * -1);
+        }
+
+        .radio-group-description {
+          margin-block-end: var(--form-padding);
+        }
+
+        .field-learn-more-container {
+          margin-block-start: 1rem;
+          display: flex;
+          justify-content: end;
+
+          .learn-more {
+            font-size: 0.8em;
+          }
+        }
+
+        .radio-group {
+          --radio-group-gap: 1.5rem;
+
+          display: flex;
+          align-items: end;
+          flex-wrap: wrap;
+          column-gap: var(--radio-group-gap);
+          row-gap: calc(var(--radio-group-gap) * 0.9);
+          margin-block-end: calc(var(--radio-group-gap) * 0.3);
+          margin-block-start: calc(var(--radio-group-gap) * -0.1);
+
+          label {
+            display: block;
+            white-space: nowrap;
+            border: 2px solid var(--site-text-color);
+            position: relative;
+            border-radius: var(--round);
+            padding-inline: 1rem;
+            padding-block: 0.5rem;
+            font-size: 1.25rem;
+
+            &:has(> input:checked) {
+              background-color: var(--site-accent-color);
+              color: var(--site-accent-color-text);
+              border-color: transparent;
+              outline: 4px dotted var(--site-text-color);
+              outline-offset: 3px;
+            }
+
+            input[type="radio"] {
+              opacity: 0;
+              position: absolute;
+              inset: 0;
+            }
+          }
         }
       }
 
-      .radio-group {
-        --radio-group-gap: 1.5rem;
-
+      .label-row {
         display: flex;
-        align-items: end;
-        flex-wrap: wrap;
-        column-gap: var(--radio-group-gap);
-        row-gap: calc(var(--radio-group-gap) * 0.9);
-        margin-block-end: calc(var(--radio-group-gap) * 0.3);
-        margin-block-start: calc(var(--radio-group-gap) * -0.1);
-
-        label {
-          display: block;
-          white-space: nowrap;
-          border: 2px solid var(--site-text-color);
-          position: relative;
-          border-radius: var(--round);
-          padding-inline: 1rem;
-          padding-block: 0.5rem;
-          font-size: 1.25rem;
-
-          &:has(> input:checked) {
-            background-color: var(--site-accent-color);
-            color: var(--site-accent-color-text);
-            border-color: transparent;
-            outline: 4px dotted var(--site-text-color);
-            outline-offset: 3px;
-          }
-
-          input[type="radio"] {
-            opacity: 0;
-            position: absolute;
-            inset: 0;
-          }
-        }
+        justify-content: space-between;
+        align-items: center;
       }
-    }
 
-    .label-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    input,
-    select {
-      margin-block-start: 0.15rem;
+      input,
+      select {
+        margin-block-start: 0.15rem;
+      }
     }
   }
 </style>

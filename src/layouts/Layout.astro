@@ -7,6 +7,10 @@ import SiteNavigation from "../components/SiteNavigation.astro";
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
+    <!-- Set the cascade layer order before any bundled CSS loads, so a component imported before this layout can't reorder the layers. -->
+    <style is:inline>
+      @layer reset, defaults, layout, components, utilities, overrides;
+    </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
