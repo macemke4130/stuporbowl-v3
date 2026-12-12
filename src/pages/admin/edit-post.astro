@@ -1,6 +1,8 @@
 ---
 import PrivateRoute from "../../components/privateRoute.astro";
 import Layout from "../../layouts/Layout.astro";
+import RichTextEditor from "../../components/RichTextEditor.astro";
+import FormMessage from "../../components/FormMessage.astro";
 ---
 
 <Layout>
@@ -8,53 +10,117 @@ import Layout from "../../layouts/Layout.astro";
     <form id="edit-post">
       <label for="post-title">Title</label>
       <input id="post-title" type="text" />
-      <label for="post-content">Content</label>
-      <textarea id="post-content"></textarea>
-      <button id="edit-post-button" type="submit">Submit</button>
+      <RichTextEditor id="post-content" label="Content" />
+      <button id="edit-post-button" type="submit" disabled>Save changes</button>
+      <FormMessage id="edit-post-message" />
     </form>
   </PrivateRoute>
 </Layout>
 
 <script is:inline>
-  const url = new URL(window.location.href);
-  const params = url.searchParams;
-  const postId = params.get("id");
+  const postId = new URL(window.location.href).searchParams.get("id");
 
   const titleElement = document.querySelector("#post-title");
+  // The <rich-text-editor>; its .value gets and sets HTML like a textarea.
   const contentElement = document.querySelector("#post-content");
   const editForm = document.querySelector("#edit-post");
+  const editButton = document.querySelector("#edit-post-button");
+  const editMessage = document.querySelector("#edit-post-message");
 
-  const getPost = async (postId) => {
-    return await api(`post/${postId}`);
-  };
+  // link is optional: { href, text }.
+  const showFormMessage = (state, text, link) => {
+    editMessage.dataset.state = state;
+    editMessage.replaceChildren(text);
 
-  const updatePost = async (postId) => {
-    const request = await api("admin/edit-post", "POST", {
-      title: titleElement.value,
-      content: contentElement.value,
-      postId,
-    });
-
-    if (request.status === 401) {
-      showMessage("unauthorized");
+    if (link) {
+      const linkElement = document.createElement("a");
+      linkElement.href = link.href;
+      linkElement.textContent = link.text;
+      editMessage.append(" ", linkElement);
     }
   };
 
-  const fillForm = (post) => {
-    titleElement.value = post.title;
-    contentElement.value = post.content;
+  const clearFormMessage = () => {
+    delete editMessage.dataset.state;
+    editMessage.replaceChildren();
   };
 
-  const handleFormSubmit = (event) => {
+  const setBusy = (busy) => {
+    editButton.textContent = busy ? "Saving..." : "Save changes";
+    editButton.toggleAttribute("disabled", busy);
+  };
+
+  const handleFormSubmit = async (event) => {
     event.preventDefault();
 
-    updatePost(postId);
+    const title = titleElement.value.trim();
+    const content = contentElement.value;
+
+    if (title === "" || content === "") {
+      showFormMessage("error", "A post needs a title and some content.");
+      (title === "" ? titleElement : contentElement).focus();
+      return;
+    }
+
+    clearFormMessage();
+    setBusy(true);
+
+    // api() returns undefined if the request itself failed (offline, server down).
+    const response = await api("admin/edit-post", "POST", { title, content, postId });
+
+    setBusy(false);
+
+    if (response?.affectedRows > 0) {
+      showFormMessage("success", "Changes saved.", { href: "/", text: "See it on the homepage" });
+      return;
+    }
+
+    if (response?.affectedRows === 0) {
+      showFormMessage("error", "Not saved: this post doesn't exist anymore.", { href: "/admin/edit-posts", text: "Back to all posts" });
+      return;
+    }
+
+    if (!response) {
+      showFormMessage("error", "Not saved: couldn't reach the server. Check your connection; your changes are still here.");
+      return;
+    }
+
+    if (response.status === 401) {
+      showFormMessage("error", "Not saved: your login has expired, or your account can't edit posts.", { href: "/login", text: "Log in again" });
+      return;
+    }
+
+    if (response.status === 400) {
+      showFormMessage("error", `Not saved: ${response.message}`);
+      return;
+    }
+
+    showFormMessage("error", "Not saved: something went wrong on the server. Your changes are still here, so try again in a moment.");
   };
 
   editForm.addEventListener("submit", handleFormSubmit);
 
+  // The Save button stays disabled until the post has loaded, so an empty form can't overwrite it.
   (async () => {
-    const postContent = await getPost(postId);
-    fillForm(postContent);
+    if (!postId) {
+      showFormMessage("error", "No post was chosen to edit.", { href: "/admin/edit-posts", text: "Pick one from all posts" });
+      return;
+    }
+
+    const response = await api(`post/${encodeURIComponent(postId)}`);
+
+    if (!response) {
+      showFormMessage("error", "Couldn't load this post: the server didn't respond. Reload the page to try again.");
+      return;
+    }
+
+    if (!response.data) {
+      showFormMessage("error", "This post doesn't exist.", { href: "/admin/edit-posts", text: "Back to all posts" });
+      return;
+    }
+
+    titleElement.value = response.data.title;
+    contentElement.value = response.data.content;
+    editButton.removeAttribute("disabled");
   })();
 </script>

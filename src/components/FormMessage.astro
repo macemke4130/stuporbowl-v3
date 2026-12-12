@@ -1,0 +1,48 @@
+---
+// A form's success or failure message. It stays in the page while empty, so screen readers
+// announce new text when a script fills it (role="status" is a polite live region).
+// Page scripts set it with:
+//   element.dataset.state = "success" | "error";
+//   element.replaceChildren("Message text", optionalLink);
+interface Props {
+  id: string;
+  class?: string;
+}
+
+const { id } = Astro.props;
+---
+
+<p id={id} class:list={["form-message", Astro.props.class]} role="status"></p>
+
+<style>
+  @layer components {
+    .form-message {
+      margin-block: 1rem 0;
+
+      &:empty {
+        margin-block: 0;
+      }
+
+      &:not(:empty) {
+        padding: 0.75rem 1rem;
+        border: 1px solid #eee3;
+        border-inline-start-width: 0.375rem;
+        border-radius: var(--round);
+        background: color-mix(in srgb, var(--site-text-color) 4%, var(--site-background-color));
+      }
+
+      &[data-state="success"] {
+        border-inline-start-color: #3c9d4e;
+      }
+
+      &[data-state="error"] {
+        border-inline-start-color: #e0453a;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: underline;
+      }
+    }
+  }
+</style>

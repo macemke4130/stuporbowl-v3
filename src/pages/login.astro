@@ -1,42 +1,66 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import FormMessage from "../components/FormMessage.astro";
 ---
 
 <Layout>
   <form id="login-form">
     <label for="email">Email</label>
-    <input id="email" type="email" inputmode="email" />
+    <input id="email" type="email" inputmode="email" autocomplete="username" />
     <label for="password">Password</label>
-    <input id="password" type="password" />
-    <button id="login-button" type="submit">
-      Submit
-    </button>
+    <input id="password" type="password" autocomplete="current-password" />
+    <button id="login-button" type="submit">Log in</button>
+    <FormMessage id="login-message" />
   </form>
 </Layout>
 
 <script is:inline>
   const loginForm = document.querySelector("#login-form");
   const loginButton = document.querySelector("#login-button");
+  const loginEmail = document.querySelector("#email");
+  const loginPassword = document.querySelector("#password");
+  const loginMessage = document.querySelector("#login-message");
 
-  const loginAttempt = async (email, password) => {
-    return await api("admin/login-attempt", "POST", { email, password });
+  const showLoginFailure = (text) => {
+    loginMessage.dataset.state = "error";
+    loginMessage.replaceChildren(text);
+  };
+
+  const setBusy = (busy) => {
+    loginButton.textContent = busy ? "Logging in..." : "Log in";
+    loginButton.toggleAttribute("disabled", busy);
   };
 
   const handleFormSubmit = async (event) => {
-    // Prevent HTTP request.
     event.preventDefault();
 
-    loginButton.textContent = "Loading...";
-    loginButton.setAttribute("disabled", "");
+    const email = loginEmail.value.trim();
+    const password = loginPassword.value;
 
-    const login = await loginAttempt(document.querySelector("#email").value, document.querySelector("#password").value);
+    if (email === "" || password === "") {
+      showLoginFailure("Enter your email and password.");
+      (email === "" ? loginEmail : loginPassword).focus();
+      return;
+    }
 
-    console.log(login);
+    delete loginMessage.dataset.state;
+    loginMessage.replaceChildren();
+    setBusy(true);
 
-    if (login.data === null) {
-      loginButton.textContent = "Submit";
-      loginButton.removeAttribute("disabled");
-      showLoginFailure();
+    // api() returns undefined if the request itself failed (offline, server down).
+    const login = await api("admin/login-attempt", "POST", { email, password });
+
+    if (!login) {
+      setBusy(false);
+      showLoginFailure("Couldn't reach the server. Check your connection and try again.");
+      return;
+    }
+
+    if (!login.data) {
+      setBusy(false);
+      // Deliberately doesn't say which one was wrong.
+      showLoginFailure("That email and password don't match an account.");
+      loginPassword.select();
       return;
     }
 

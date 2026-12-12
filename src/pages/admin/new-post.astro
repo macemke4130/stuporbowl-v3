@@ -1,6 +1,8 @@
 ---
 import PrivateRoute from "../../components/privateRoute.astro";
 import Layout from "../../layouts/Layout.astro";
+import RichTextEditor from "../../components/RichTextEditor.astro";
+import FormMessage from "../../components/FormMessage.astro";
 ---
 
 <Layout>
@@ -8,9 +10,9 @@ import Layout from "../../layouts/Layout.astro";
     <form id="new-post">
       <label for="post-title">Title</label>
       <input id="post-title" type="text" />
-      <label for="post-content">Content</label>
-      <textarea id="post-content"></textarea>
-      <button id="new-post-button" type="submit">Submit</button>
+      <RichTextEditor id="post-content" label="Content" />
+      <button id="new-post-button" type="submit">Publish</button>
+      <FormMessage id="new-post-message" />
     </form>
   </PrivateRoute>
 </Layout>
@@ -18,27 +20,77 @@ import Layout from "../../layouts/Layout.astro";
 <script is:inline>
   const newPostForm = document.querySelector("#new-post");
   const newPostButton = document.querySelector("#new-post-button");
+  const newPostTitle = document.querySelector("#post-title");
+  const newPostContent = document.querySelector("#post-content");
+  const newPostMessage = document.querySelector("#new-post-message");
 
-  const newPostAttempt = async (title, content, posted_by) => {
-    return await api("admin/new-post", "POST", { title, content, posted_by });
+  // link is optional: { href, text }.
+  const showFormMessage = (state, text, link) => {
+    newPostMessage.dataset.state = state;
+    newPostMessage.replaceChildren(text);
+
+    if (link) {
+      const linkElement = document.createElement("a");
+      linkElement.href = link.href;
+      linkElement.textContent = link.text;
+      newPostMessage.append(" ", linkElement);
+    }
+  };
+
+  const clearFormMessage = () => {
+    delete newPostMessage.dataset.state;
+    newPostMessage.replaceChildren();
+  };
+
+  const setBusy = (busy) => {
+    newPostButton.textContent = busy ? "Publishing..." : "Publish";
+    newPostButton.toggleAttribute("disabled", busy);
   };
 
   const handleFormSubmit = async (event) => {
     event.preventDefault();
 
-    newPostButton.textContent = "Loading...";
-    newPostButton.setAttribute("disabled", "");
+    const title = newPostTitle.value.trim();
+    const content = newPostContent.value;
 
-    const request = await newPostAttempt(
-      document.querySelector("#post-title").value,
-      document.querySelector("#post-content").value,
-      localStorage.getItem("id"),
-    );
-
-    if (request.data === null) {
-      showPostFailure();
+    if (title === "" || content === "") {
+      showFormMessage("error", "Add a title and some content before publishing.");
+      (title === "" ? newPostTitle : newPostContent).focus();
       return;
     }
+
+    clearFormMessage();
+    setBusy(true);
+
+    // api() returns undefined if the request itself failed (offline, server down).
+    const response = await api("admin/new-post", "POST", { title, content, posted_by: localStorage.getItem("id") });
+
+    setBusy(false);
+
+    if (response?.insertId) {
+      const postId = response.insertId;
+      newPostTitle.value = "";
+      newPostContent.value = "";
+      showFormMessage("success", `Published “${title}”.`, { href: `/admin/edit-post?id=${encodeURIComponent(postId)}`, text: "Edit it" });
+      return;
+    }
+
+    if (!response) {
+      showFormMessage("error", "Not published: couldn't reach the server. Check your connection; your post is still here.");
+      return;
+    }
+
+    if (response.status === 401) {
+      showFormMessage("error", "Not published: your login has expired, or your account can't publish posts.", { href: "/login", text: "Log in again" });
+      return;
+    }
+
+    if (response.status === 400) {
+      showFormMessage("error", `Not published: ${response.message}`);
+      return;
+    }
+
+    showFormMessage("error", "Not published: something went wrong on the server. Your post is still here, so try again in a moment.");
   };
 
   newPostForm.addEventListener("submit", handleFormSubmit);

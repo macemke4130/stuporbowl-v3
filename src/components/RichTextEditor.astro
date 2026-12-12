@@ -1,0 +1,408 @@
+---
+// Tiptap rich text editor for admin post content.
+// Page scripts read and write the HTML through the element's .value, the same as a <textarea>:
+//   document.querySelector("#post-content").value = post.content;
+//   const html = document.querySelector("#post-content").value; // "" when empty
+// The formatting offered here must stay inside the server's allowlist in postContent.js.
+interface Props {
+  id: string;
+  label: string;
+  class?: string;
+}
+
+const { id, label } = Astro.props;
+const labelId = `${id}-label`;
+
+// [command, visible text, accessible name]. Toggle buttons get aria-pressed from the script.
+const toolbarGroups = [
+  [
+    ["bold", "B", "Bold"],
+    ["italic", "I", "Italic"],
+    ["link", "Link", "Link"],
+  ],
+  [
+    ["heading2", "H2", "Heading"],
+    ["heading3", "H3", "Subheading"],
+    ["blockquote", "Quote", "Quote"],
+  ],
+  [
+    ["bulletList", "• List", "Bulleted list"],
+    ["orderedList", "1. List", "Numbered list"],
+  ],
+  [
+    ["undo", "Undo", "Undo"],
+    ["redo", "Redo", "Redo"],
+  ],
+];
+---
+
+<rich-text-editor id={id} data-label-id={labelId} class:list={["rich-text-editor", Astro.props.class]}>
+  <label id={labelId} class="rich-text-editor-label">{label}</label>
+  <div class="rich-text-editor-toolbar" role="toolbar" aria-label={`${label} formatting`}>
+    {
+      toolbarGroups.map((group) => (
+        <div class="rich-text-editor-group">
+          {group.map(([command, text, name]) => (
+            <button type="button" data-command={command} aria-label={name} title={name} tabindex="-1">
+              {text}
+            </button>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+  <div class="rich-text-editor-content"></div>
+</rich-text-editor>
+
+<script>
+  import { Editor } from "@tiptap/core";
+  import StarterKit from "@tiptap/starter-kit";
+
+  // Matches the server allowlist: http, https, mailto, or a path on this site.
+  const isAllowedHref = (href: string) => {
+    if (href.startsWith("/") && !href.startsWith("//")) {
+      return true;
+    }
+
+    try {
+      return ["http:", "https:", "mailto:"].includes(new URL(href).protocol);
+    } catch {
+      return false;
+    }
+  };
+
+  const toggleCommands: Record<string, { run: (editor: Editor) => boolean; isActive: (editor: Editor) => boolean }> = {
+    bold: { run: (e) => e.chain().focus().toggleBold().run(), isActive: (e) => e.isActive("bold") },
+    italic: { run: (e) => e.chain().focus().toggleItalic().run(), isActive: (e) => e.isActive("italic") },
+    heading2: { run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(), isActive: (e) => e.isActive("heading", { level: 2 }) },
+    heading3: { run: (e) => e.chain().focus().toggleHeading({ level: 3 }).run(), isActive: (e) => e.isActive("heading", { level: 3 }) },
+    blockquote: { run: (e) => e.chain().focus().toggleBlockquote().run(), isActive: (e) => e.isActive("blockquote") },
+    bulletList: { run: (e) => e.chain().focus().toggleBulletList().run(), isActive: (e) => e.isActive("bulletList") },
+    orderedList: { run: (e) => e.chain().focus().toggleOrderedList().run(), isActive: (e) => e.isActive("orderedList") },
+    link: { run: (e) => editLink(e), isActive: (e) => e.isActive("link") },
+  };
+
+  const historyCommands: Record<string, { run: (editor: Editor) => boolean; canRun: (editor: Editor) => boolean }> = {
+    undo: { run: (e) => e.chain().focus().undo().run(), canRun: (e) => e.can().undo() },
+    redo: { run: (e) => e.chain().focus().redo().run(), canRun: (e) => e.can().redo() },
+  };
+
+  const editLink = (editor: Editor) => {
+    const currentHref = editor.getAttributes("link").href ?? "";
+    const answer = window.prompt("Link address. Leave empty to remove the link.", currentHref || "https://");
+
+    if (answer === null) {
+      editor.commands.focus();
+      return false;
+    }
+
+    const href = answer.trim();
+
+    if (href === "" || href === "https://") {
+      return editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    }
+
+    if (!isAllowedHref(href)) {
+      window.alert("Links must start with https://, http://, mailto: or / (a page on this site).");
+      editor.commands.focus();
+      return false;
+    }
+
+    // With nothing selected and no link under the cursor, insert the address itself as the link text.
+    if (editor.state.selection.empty && !editor.isActive("link")) {
+      return editor
+        .chain()
+        .focus()
+        .insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] })
+        .run();
+    }
+
+    return editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+  };
+
+  class RichTextEditor extends HTMLElement {
+    #editor: Editor | null = null;
+    #pendingValue = "";
+    #buttons: HTMLButtonElement[] = [];
+
+    connectedCallback() {
+      if (this.#editor) {
+        return;
+      }
+
+      // A page script may set .value before this element is upgraded, which creates an own property
+      // that hides the setter below. Take that value and remove the property.
+      if (Object.hasOwn(this, "value")) {
+        const earlyValue = (this as unknown as { value: string }).value;
+        delete (this as unknown as { value?: string }).value;
+        this.#pendingValue = earlyValue ?? "";
+      }
+
+      const labelId = this.dataset.labelId ?? "";
+
+      this.#editor = new Editor({
+        element: this.querySelector<HTMLElement>(".rich-text-editor-content"),
+        content: this.#pendingValue,
+        extensions: [
+          StarterKit.configure({
+            heading: { levels: [2, 3] },
+            code: false,
+            codeBlock: false,
+            strike: false,
+            underline: false,
+            horizontalRule: false,
+            link: {
+              openOnClick: false,
+              autolink: true,
+              linkOnPaste: true,
+              defaultProtocol: "https",
+              isAllowedUri: (url) => isAllowedHref(url),
+              HTMLAttributes: { rel: "noopener noreferrer", target: null },
+            },
+          }),
+        ],
+        editorProps: {
+          attributes: {
+            role: "textbox",
+            "aria-multiline": "true",
+            "aria-labelledby": labelId,
+            class: "rich-text-editor-input",
+          },
+        },
+        onTransaction: () => this.#updateToolbar(),
+      });
+
+      // A label can't point at a contenteditable with for=, so clicking it focuses the editor here.
+      this.querySelector(".rich-text-editor-label")?.addEventListener("click", () => this.focus());
+
+      this.#setUpToolbar();
+      this.#updateToolbar();
+    }
+
+    disconnectedCallback() {
+      this.#editor?.destroy();
+      this.#editor = null;
+    }
+
+    get value() {
+      if (!this.#editor) {
+        return this.#pendingValue;
+      }
+
+      // Tiptap keeps an empty paragraph after a final list or quote so the cursor can get below it; don't save it.
+      return this.#editor.isEmpty ? "" : this.#editor.getHTML().replace(/(<p><\/p>)+$/, "");
+    }
+
+    set value(html: string) {
+      if (!this.#editor) {
+        this.#pendingValue = html ?? "";
+        return;
+      }
+
+      // Loading a post shouldn't be undoable back to an empty editor.
+      this.#editor.chain().setMeta("addToHistory", false).setContent(html ?? "", { emitUpdate: false }).run();
+    }
+
+    focus() {
+      this.#editor?.commands.focus();
+    }
+
+    // Toolbar keyboard pattern: one Tab stop, arrow keys, Home and End move between buttons.
+    #setUpToolbar() {
+      this.#buttons = [...this.querySelectorAll<HTMLButtonElement>(".rich-text-editor-toolbar button")];
+      this.#buttons[0]?.setAttribute("tabindex", "0");
+
+      for (const button of this.#buttons) {
+        button.addEventListener("click", () => {
+          this.#makeCurrent(button);
+          this.#run(button.dataset.command ?? "");
+        });
+      }
+
+      this.querySelector(".rich-text-editor-toolbar")?.addEventListener("keydown", (event) => {
+        const keyboardEvent = event as KeyboardEvent;
+        const index = this.#buttons.indexOf(document.activeElement as HTMLButtonElement);
+
+        if (index === -1) {
+          return;
+        }
+
+        const last = this.#buttons.length - 1;
+        const nextIndex = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last }[keyboardEvent.key];
+
+        if (nextIndex === undefined) {
+          return;
+        }
+
+        keyboardEvent.preventDefault();
+        this.#makeCurrent(this.#buttons[nextIndex]);
+        this.#buttons[nextIndex].focus();
+      });
+    }
+
+    #makeCurrent(current: HTMLButtonElement) {
+      for (const button of this.#buttons) {
+        button.setAttribute("tabindex", button === current ? "0" : "-1");
+      }
+    }
+
+    #run(command: string) {
+      const editor = this.#editor;
+
+      if (!editor) {
+        return;
+      }
+
+      if (toggleCommands[command]) {
+        toggleCommands[command].run(editor);
+      } else if (historyCommands[command]?.canRun(editor)) {
+        historyCommands[command].run(editor);
+      }
+    }
+
+    #updateToolbar() {
+      const editor = this.#editor;
+
+      if (!editor) {
+        return;
+      }
+
+      for (const button of this.#buttons) {
+        const command = button.dataset.command ?? "";
+
+        if (toggleCommands[command]) {
+          button.setAttribute("aria-pressed", String(toggleCommands[command].isActive(editor)));
+        } else if (historyCommands[command]) {
+          // aria-disabled rather than disabled, so the button stays reachable in the toolbar.
+          button.setAttribute("aria-disabled", String(!historyCommands[command].canRun(editor)));
+        }
+      }
+    }
+  }
+
+  customElements.define("rich-text-editor", RichTextEditor);
+</script>
+
+<style is:global>
+  /* Global because Tiptap builds the editable area at runtime, outside Astro's scoped styles. Every rule starts with rich-text-editor. */
+  @layer components {
+    rich-text-editor {
+      display: block;
+
+      .rich-text-editor-label {
+        cursor: default;
+      }
+
+      .rich-text-editor-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+        padding: 0.375rem;
+        border: 1px solid #eee3;
+        border-block-end: none;
+        border-start-start-radius: var(--round);
+        border-start-end-radius: var(--round);
+        background: color-mix(in srgb, var(--site-text-color) 6%, var(--site-background-color));
+      }
+
+      .rich-text-editor-group {
+        display: flex;
+        gap: 0.25rem;
+      }
+
+      .rich-text-editor-toolbar button {
+        padding-inline: 0.5rem;
+        border-radius: calc(var(--round) / 2);
+        font-weight: normal;
+        color: var(--site-text-color);
+        background-color: transparent;
+
+        &:hover {
+          background-color: #fff2;
+        }
+
+        &[aria-pressed="true"] {
+          color: var(--site-background-color);
+          background-color: var(--site-text-color);
+        }
+
+        &[aria-disabled="true"] {
+          opacity: 0.35;
+          cursor: default;
+          background-color: transparent;
+        }
+
+        &[data-command="bold"] {
+          font-weight: bold;
+        }
+
+        &[data-command="italic"] {
+          font-style: italic;
+        }
+      }
+
+      .rich-text-editor-input {
+        min-block-size: 16rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid #eee3;
+        border-end-start-radius: var(--round);
+        border-end-end-radius: var(--round);
+        color: var(--site-text-color);
+        background: var(--site-background-color);
+
+        &:focus-visible {
+          outline: 2px solid var(--site-text-color);
+          outline-offset: -2px;
+        }
+
+        /* The site's mobile padding-inline on headings, paragraphs and lists doesn't belong inside the editor. */
+        > :is(p, h2, h3, ul, ol, blockquote) {
+          margin-block: 0 0.75rem;
+          padding-inline: 0;
+        }
+
+        h2,
+        h3 {
+          font-weight: bold;
+          text-align: start;
+        }
+
+        h2 {
+          font-size: 1.5rem;
+        }
+
+        h3 {
+          font-size: 1.2rem;
+        }
+
+        :is(ul, ol) {
+          padding-inline-start: 1.5rem;
+        }
+
+        ul {
+          list-style: disc;
+        }
+
+        ol {
+          list-style: decimal;
+        }
+
+        li p {
+          margin-block: 0;
+          padding-inline: 0;
+        }
+
+        blockquote {
+          margin-inline: 0;
+          padding-inline-start: 1rem;
+          border-inline-start: 3px solid #eee5;
+        }
+
+        a {
+          color: inherit;
+          text-decoration: underline;
+        }
+      }
+    }
+  }
+</style>

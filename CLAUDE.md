@@ -90,13 +90,18 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - Adding a race folder adds it to the menu. If a folder has no matching entry in `races.ts`, the build fails.
   - `articles/`: code of conduct, FAQ and mission statement.
   - `registration/stupor-bowl-28.astro`: the racer sign-up form, which posts to `/api/registrations/2027`.
-  - `login.astro` and `admin/`: dashboard, new post, list posts and edit post.
+  - `login.astro` and `admin/`: dashboard, new post, list posts and edit post. New post and edit post use `RichTextEditor` for the content.
   - `404.astro`.
 - **Components** ([src/components/](src/components/)):
   - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Organizers`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper).
+  - [FormMessage](src/components/FormMessage.astro): a form's success or failure message, a `role="status"` paragraph that stays in the page while empty so screen readers announce it when filled. Scripts set `dataset.state` to `"success"` or `"error"` and fill it with `replaceChildren(text, optionalLink)`. Used by login, new post and edit post.
+  - [RichTextEditor](src/components/RichTextEditor.astro): a Tiptap editor wrapped in a `<rich-text-editor>` custom element. Use it like a textarea: `<RichTextEditor id="post-content" label="Content" />`, then read and write HTML through the element's `.value`, which is `""` when empty.
+    - The toolbar offers bold, italic, link, H2, H3, quote, bulleted and numbered lists, undo and redo. It follows the ARIA toolbar pattern: one Tab stop, then arrow keys, Home and End.
+    - Links are added through `window.prompt` and must be `https:`, `http:`, `mailto:` or a `/` path. Pasted content is reduced to the same formatting.
+    - **What it can produce must stay inside the allowlist in `postContent.js`.** To add a format, enable it in the component's `StarterKit.configure()` and add its tag to the allowlist, plus styles in the editor and in `.post-content` on `index.astro`.
   - `privateRoute.astro` wraps admin pages. It redirects to `/login` when `validateToken()` fails, and it relies on the layout's globals.
 - **RSS:** `generate-rss-manifest.js` scans `dist/articles` and `dist/archive` after the build. A page is skipped if it has no `<h1>`, and it gets a date only if it has `<time id="date-published" datetime="...">`; see `articles/faq.astro`. Pages without that tag still appear in the feed, dated 1970.
-- **Client code convention:** page scripts are `<script is:inline>`, unbundled. The exception is a component that renders more than once on a page, like `SiteNavigation`: give it a bundled `<script>`, which Astro includes only once. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `validateToken`, `checkPermissions`, `logoutButtons`, `hamburgerButton`, …) in page scripts.
+- **Client code convention:** page scripts are `<script is:inline>`, unbundled. There are two exceptions, both using a bundled `<script>`: a component that renders more than once on a page, like `SiteNavigation` (Astro includes the script only once), and a component that imports an npm package, like `RichTextEditor`. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `validateToken`, `checkPermissions`, `logoutButtons`, `hamburgerButton`, …) in page scripts.
 - **Styling:** component-scoped `<style>` blocks with native CSS nesting. No Tailwind or CSS framework.
   - Wrap the rules in each page or component `<style>` block in `@layer components { … }`, as in `registration/stupor-bowl-28.astro`.
   - `Layout.astro` sets the layer order in a `<style is:inline>` at the top of `<head>`, before any bundled CSS. Astro outputs CSS in import order, so without that tag, a page that imports a component before `Layout` would make `components` the lowest-priority layer. Keep the tag first in `<head>`. With it in place, `components` rules beat `reset` and `defaults` and lose to `utilities` and `overrides`.
@@ -133,8 +138,8 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - JWTs are signed with `JWT_SECRET` and expire after 365 days.
 - [postContent.js](postContent.js): `sanitizePostContent(content)`, the one place that decides what HTML a post body may contain.
   - It uses `sanitize-html` with an allowlist: `p, br, h2, h3, strong, em, ul, ol, li, blockquote, a`. Links keep only `href` (`http`, `https` or `mailto`) and always get `rel="noopener noreferrer"`. `b` and `i` become `strong` and `em`.
-  - Content with no formatting tags is treated as plain text: it is escaped, blank lines become `<p>`s and single line breaks become `<br>`s. Old posts, and anything typed in the admin textarea, go through this path.
-  - It runs on save and again on read. The planned rich text editor must not offer formatting outside this allowlist, or it will be stripped.
+  - Content with no formatting tags is treated as plain text: it is escaped, blank lines become `<p>`s and single line breaks become `<br>`s. Old posts go through this path.
+  - It runs on save and again on read. `RichTextEditor` must not offer formatting outside this allowlist, or it will be stripped.
 - [dbConnect.js](dbConnect.js): the mysql2 pool.
   - `query(sql, values)` is a promise wrapper. It logs every formatted statement.
   - `transaction(cb)` runs the queries in `cb` on one connection and rolls back if any of them fail.
@@ -160,9 +165,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 ## Known issues / gotchas
 
 - **Rendering posts:** titles, author names and dates are plain text; set them with `textContent`. Only `post.content`, which the API has sanitized, may go in with `innerHTML` (as in `index.astro`). Never put any other API field in `innerHTML`.
-- **The admin textarea shows HTML:** posts are stored as sanitized HTML, so `admin/edit-post` loads markup like `<p>four</p>` into its plain `<textarea>`. That's expected until the rich text editor replaces it.
 - **The client sets the author:** `new-post` takes `posted_by` from the request body, which comes from `localStorage.id`. The JWT payload doesn't include the user's id yet; add it there and read it on the server.
-- **Undefined functions:** `showMessage` (in `edit-post.astro`), `showLoginFailure` (in `login.astro`) and `showPostFailure` (in `new-post.astro`) are called but never defined.
 - **Missing pages and routes:**
   - The dashboard links to `/admin/new-user` and `/admin/edit-user`, which have no pages.
   - Delete-post has neither a handler nor an API route.
