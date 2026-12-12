@@ -63,7 +63,8 @@ import FormMessage from "../../components/FormMessage.astro";
     setBusy(true);
 
     // api() returns undefined if the request itself failed (offline, server down).
-    const response = await api("admin/new-post", "POST", { title, content, posted_by: localStorage.getItem("id") });
+    // The server sets the author from the login token.
+    const response = await api("admin/new-post", "POST", { title, content });
 
     setBusy(false);
 

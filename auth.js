@@ -35,18 +35,62 @@ const verifyToken = (tokenFromClient) => {
   }
 };
 
-const validateRequest = (authorizationHeader, actions) => {
-  if (typeof authorizationHeader !== "string" || !authorizationHeader.startsWith("Bearer ")) {
+// How long a login lasts. login.astro tells people this, so keep the two in step.
+const tokenLifetime = "14d";
+const tokenLifetimeMs = 14 * 24 * 60 * 60 * 1000;
+
+// The login token lives in this cookie. Page scripts can't read it (httpOnly), the browser only sends it
+// to /api, and SameSite=Strict keeps other sites from making the browser send it (CSRF).
+const sessionCookieName = "sb_session";
+const sessionCookieOptions = {
+  httpOnly: true,
+  sameSite: "strict",
+  // Secure in production (HTTPS). Off locally so http://localhost and LAN addresses work in development.
+  secure: process.env.NODE_ENV === "production",
+  path: "/api",
+};
+
+const readSessionToken = (req) => {
+  const cookieHeader = req.headers.cookie;
+
+  if (typeof cookieHeader !== "string") {
+    return null;
+  }
+
+  for (const part of cookieHeader.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+
+    if (name === sessionCookieName) {
+      return decodeURIComponent(rest.join("="));
+    }
+  }
+
+  return null;
+};
+
+// Returns the current user ({ id, email, full_name, permissions }) for a valid token, or null.
+// The token only proves who someone is. Their permissions come from the users table on every request,
+// so removing a user or changing their permissions takes effect immediately, not when the token expires.
+// Database errors are thrown, so a route can tell "not allowed" apart from "server problem".
+const getUserFromToken = async (tokenFromClient) => {
+  const payload = verifyToken(tokenFromClient);
+
+  // Tokens from before ids were added (or from anywhere else) have no numeric id and are refused.
+  if (!payload || !Number.isInteger(payload.id)) {
+    return null;
+  }
+
+  const sql = await query(`SELECT id, email, full_name, permissions FROM users WHERE id = ? LIMIT 1`, [payload.id]);
+
+  return sql[0] ?? null;
+};
+
+const hasPermissions = (permissions, actions) => {
+  if (typeof permissions !== "string") {
     return false;
   }
 
-  const payload = verifyToken(authorizationHeader.slice("Bearer ".length));
-
-  if (!payload || typeof payload.permissions !== "string") {
-    return false;
-  }
-
-  const userPermissions = payload.permissions.split("").map((str) => Number(str));
+  const userPermissions = permissions.split("").map((str) => Number(str));
 
   const isAdmin = !!userPermissions[0];
   if (isAdmin) return true;
@@ -56,11 +100,21 @@ const validateRequest = (authorizationHeader, actions) => {
 
     if (actionIndex === -1) {
       throw new Error("Action not found in [permissionList]");
-      return false;
     }
 
     return userPermissions[actionIndex] === 1;
   });
+};
+
+// Returns the current user if the request's session cookie is valid and the user has every permission in actions, otherwise null.
+const authorizeRequest = async (req, actions) => {
+  const user = await getUserFromToken(readSessionToken(req));
+
+  if (!user || !hasPermissions(user.permissions, actions)) {
+    return null;
+  }
+
+  return user;
 };
 
 const router = express.Router();
@@ -87,18 +141,16 @@ router.post(`${apiRoute}/admin/login-attempt`, async (req, res) => {
     const passwordMatch = await bcrypt.compare(passwordFromClient, userFromServer.password);
 
     if (passwordMatch) {
-      const jwtPayload = {
-        email: userFromServer.email,
-        permissions: userFromServer.permissions,
-      };
+      // Only the id: permissions are looked up on every request (see getUserFromToken).
+      const token = jwt.sign({ id: userFromServer.id }, privateKey, { algorithm: "HS256", expiresIn: tokenLifetime });
 
-      const token = jwt.sign(jwtPayload, privateKey, { expiresIn: "365d" });
+      res.cookie(sessionCookieName, token, { ...sessionCookieOptions, maxAge: tokenLifetimeMs });
 
+      // The token itself is only in the cookie, never in the response body.
       res.json({
         message: "Login Success",
         status: 200,
         data: {
-          token,
           id: userFromServer.id,
           displayName: userFromServer.full_name,
           email: userFromServer.email,
@@ -109,19 +161,26 @@ router.post(`${apiRoute}/admin/login-attempt`, async (req, res) => {
       res.json(unauthorizedResponse);
     }
   } catch (error) {
-    res.json(unauthorizedResponse);
+    // A server problem, not a wrong password, so the login page can say so.
+    console.error(error);
+    res.json({ message: "Server error", status: 500, data: null });
   }
 });
 
+router.post(`${apiRoute}/admin/logout`, (req, res) => {
+  res.clearCookie(sessionCookieName, sessionCookieOptions);
+  res.json({ message: "Logged out", status: 200, data: null });
+});
+
 router.post(`${apiRoute}/admin/new-user`, async (req, res) => {
-  const valid = validateRequest(req.headers.authorization, ["new-user"]);
-
-  if (!valid) {
-    res.json(unauthorizedResponse);
-    return;
-  }
-
   try {
+    const user = await authorizeRequest(req, ["new-user"]);
+
+    if (!user) {
+      res.json(unauthorizedResponse);
+      return;
+    }
+
     const { email, password, fullName, permissions } = req.body;
 
     const hashedPassword = await bcrypt.hash(password, saltRounds);
@@ -151,14 +210,14 @@ router.post(`${apiRoute}/admin/new-user`, async (req, res) => {
 });
 
 router.post(`${apiRoute}/admin/edit-post`, async (req, res) => {
-  const valid = validateRequest(req.headers.authorization, ["edit-post"]);
-
-  if (!valid) {
-    res.json(unauthorizedResponse);
-    return;
-  }
-
   try {
+    const user = await authorizeRequest(req, ["edit-post"]);
+
+    if (!user) {
+      res.json(unauthorizedResponse);
+      return;
+    }
+
     const { postId, title, content } = req.body ?? {};
 
     if (typeof title !== "string" || typeof content !== "string") {
@@ -182,16 +241,17 @@ router.post(`${apiRoute}/admin/edit-post`, async (req, res) => {
 });
 
 router.post(`${apiRoute}/admin/new-post`, async (req, res) => {
-  const valid = validateRequest(req.headers.authorization, ["new-post"]);
-
-  if (!valid) {
-    res.json(unauthorizedResponse);
-    return;
-  }
-
   try {
+    const user = await authorizeRequest(req, ["new-post"]);
+
+    if (!user) {
+      res.json(unauthorizedResponse);
+      return;
+    }
+
     // Column names are fixed here, never taken from the request body.
-    const { title, content, posted_by } = req.body ?? {};
+    // The author is whoever the token belongs to; any posted_by in the body is ignored.
+    const { title, content } = req.body ?? {};
 
     if (typeof title !== "string" || typeof content !== "string") {
       res.json(invalidPostResponse);
@@ -199,7 +259,7 @@ router.post(`${apiRoute}/admin/new-post`, async (req, res) => {
     }
 
     // The title is stored as plain text; the content is stored as sanitized HTML.
-    const sql = await query(`INSERT INTO posts (title, content, posted_by) VALUES (?, ?, ?)`, [title, sanitizePostContent(content), posted_by]);
+    const sql = await query(`INSERT INTO posts (title, content, posted_by) VALUES (?, ?, ?)`, [title, sanitizePostContent(content), user.id]);
 
     res.json(sql);
   } catch (error) {
@@ -213,9 +273,27 @@ router.post(`${apiRoute}/admin/new-post`, async (req, res) => {
   }
 });
 
-router.post(`${apiRoute}/admin/validate-jwt`, async (req, res) => {
-  const tokenFromClient = req.body.token;
-  res.json(verifyToken(tokenFromClient) !== null);
+// The logged-in user, from the session cookie. Pages use this to check the login and to show or hide admin links.
+// data is null with status 401 when there's no valid login. A database error gives status 500 instead,
+// so pages can tell "logged out" apart from "couldn't check" and don't log anyone out over an outage.
+router.get(`${apiRoute}/admin/me`, async (req, res) => {
+  try {
+    const user = await getUserFromToken(readSessionToken(req));
+
+    if (!user) {
+      res.json(unauthorizedResponse);
+      return;
+    }
+
+    res.json({
+      message: "Logged in",
+      status: 200,
+      data: { id: user.id, displayName: user.full_name, email: user.email, permissions: user.permissions },
+    });
+  } catch (error) {
+    console.error(error);
+    res.json({ message: "Couldn't check the login", status: 500, data: null });
+  }
 });
 
 (async () => {})();

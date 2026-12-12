@@ -29,9 +29,10 @@ const { contentWidth = "article" } = Astro.props;
     <meta name="generator" content={Astro.generator} />
     <script is:inline>
       // Always same-origin: Express serves /api in production, and the Vite proxy forwards it in dev.
+      // The login travels in the httpOnly sb_session cookie, which the browser sends to /api by itself.
       const api = async (apiPath, method = "GET", body) => {
         try {
-          const headers = { Authorization: `Bearer ${localStorage.getItem("token")}`, "Content-Type": "application/json", Accept: "application/json" };
+          const headers = { "Content-Type": "application/json", Accept: "application/json" };
           const request = await fetch(`/api/${apiPath}`, {
             method,
             headers,
@@ -46,8 +47,13 @@ const { contentWidth = "article" } = Astro.props;
     </script>
 
     <script is:inline>
-      const validateToken = async () => {
-        return await api("admin/validate-jwt", "POST", { token: localStorage.getItem("token") });
+      // The API's answer about the current login: data is { id, displayName, email, permissions } when logged in,
+      // status 401 when not, status 500 when the server couldn't check. undefined if the server couldn't be reached.
+      // Fetched once per page and shared, because the layout and privateRoute both ask.
+      let currentUserRequest;
+      const getCurrentUser = () => {
+        currentUserRequest ??= api("admin/me");
+        return currentUserRequest;
       };
 
       const checkPermissions = (permissions) => {
@@ -63,15 +69,16 @@ const { contentWidth = "article" } = Astro.props;
       };
 
       (async () => {
-        const tokenIsValid = await validateToken();
+        const currentUser = await getCurrentUser();
 
-        if (!tokenIsValid) {
+        if (!currentUser?.data) {
           return;
         }
 
         document.documentElement.setAttribute("data-user-logged-in", "true");
 
-        checkPermissions(localStorage.getItem("permissions"));
+        // Only shows or hides links. The server checks permissions itself on every admin request.
+        checkPermissions(currentUser.data.permissions);
       })();
     </script>
     <title>Stupor Bowl</title>
@@ -744,8 +751,9 @@ const { contentWidth = "article" } = Astro.props;
 <script is:inline>
   const logoutButtons = document.querySelectorAll(".logout-button");
 
-  const logUserOut = () => {
-    localStorage.clear();
+  // The cookie is httpOnly, so only the server can remove it.
+  const logUserOut = async () => {
+    await api("admin/logout", "POST");
     window.location = "/";
   };
 

@@ -52,9 +52,10 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - `ArchiveNavigation` wraps its `<nav>` in a `.full-width` band. The `<nav>` inside keeps `--site-max-inline-size`, so Previous and Next line up with the header.
     - `TextHero` does not; it stays at the page width unless given `class="full-width"`.
   - `<Layout contentWidth="full">` still lifts the limit for a whole page, but no page uses it now.
-  - `<head>` contains inline scripts that define the **page-wide globals** `api(path, method = "GET", body)`, `validateToken()` and `checkPermissions()`.
-    - `api()` sends `Authorization: Bearer <localStorage.token>` on every request and returns the parsed JSON.
-    - On load, the layout checks the token. If it's valid, it sets `data-user-logged-in`, `data-is-admin` or `data-is-organizer` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.
+  - `<head>` contains inline scripts that define the **page-wide globals** `api(path, method = "GET", body)`, `getCurrentUser()` and `checkPermissions()`.
+    - `api()` returns the parsed JSON, or `undefined` if the request itself failed. It sends no auth header: the login is the `httpOnly` `sb_session` cookie, which the browser sends to `/api` by itself. Nothing about the login is kept in `localStorage`.
+    - `getCurrentUser()` calls `GET /api/admin/me` once per page and shares the answer: `data` is `{ id, displayName, email, permissions }` when logged in, `status: 401` when not, `status: 500` when the server couldn't check.
+    - On load, the layout calls it. If there's a user, it sets `data-user-logged-in`, `data-is-admin` or `data-is-organizer` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.
   - It renders the header, with mobile and desktop copies of `SiteNavigation`, and the footer.
     - Each copy gets a `variant` prop so their IDs don't collide.
     - On desktop the archive menu is a flyout. It closes on Escape, on a click elsewhere in the page, or when focus moves elsewhere in the page. Switching to another window or the developer tools leaves it open.
@@ -99,9 +100,9 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - The toolbar offers bold, italic, link, H2, H3, quote, bulleted and numbered lists, undo and redo. It follows the ARIA toolbar pattern: one Tab stop, then arrow keys, Home and End.
     - Links are added through `window.prompt` and must be `https:`, `http:`, `mailto:` or a `/` path. Pasted content is reduced to the same formatting.
     - **What it can produce must stay inside the allowlist in `postContent.js`.** To add a format, enable it in the component's `StarterKit.configure()` and add its tag to the allowlist, plus styles in the editor and in `.post-content` on `index.astro`.
-  - `privateRoute.astro` wraps admin pages. It redirects to `/login` when `validateToken()` fails, and it relies on the layout's globals.
+  - `privateRoute.astro` wraps admin pages. It redirects to `/login` only when `getCurrentUser()` answers `status: 401`; during a server outage it stays on the page. It relies on the layout's globals.
 - **RSS:** `generate-rss-manifest.js` scans `dist/articles` and `dist/archive` after the build. A page is skipped if it has no `<h1>`, and it gets a date only if it has `<time id="date-published" datetime="...">`; see `articles/faq.astro`. Pages without that tag still appear in the feed, dated 1970.
-- **Client code convention:** page scripts are `<script is:inline>`, unbundled. There are two exceptions, both using a bundled `<script>`: a component that renders more than once on a page, like `SiteNavigation` (Astro includes the script only once), and a component that imports an npm package, like `RichTextEditor`. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `validateToken`, `checkPermissions`, `logoutButtons`, `hamburgerButton`, …) in page scripts.
+- **Client code convention:** page scripts are `<script is:inline>`, unbundled. There are two exceptions, both using a bundled `<script>`: a component that renders more than once on a page, like `SiteNavigation` (Astro includes the script only once), and a component that imports an npm package, like `RichTextEditor`. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `getCurrentUser`, `currentUserRequest`, `checkPermissions`, `logoutButtons`, `logUserOut`, `hamburgerButton`, …) in page scripts.
 - **Styling:** component-scoped `<style>` blocks with native CSS nesting. No Tailwind or CSS framework.
   - Wrap the rules in each page or component `<style>` block in `@layer components { … }`, as in `registration/stupor-bowl-28.astro`.
   - `Layout.astro` sets the layer order in a `<style is:inline>` at the top of `<head>`, before any bundled CSS. Astro outputs CSS in import order, so without that tag, a page that imports a component before `Layout` would make `components` the lowest-priority layer. Keep the tag first in `<head>`. With it in place, `components` rules beat `reset` and `defaults` and lose to `utilities` and `overrides`.
@@ -131,11 +132,16 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - Any unmatched `/api` path returns a JSON 404. This handler must stay after every API route.
   - In production, it also serves `express.static("dist")`. Anything else gets `dist/404.html` with status 404; this handler must stay last. There is no single-page-app fallback, because every page is its own HTML file.
 - [auth.js](auth.js): an Express router mounted at the top level.
-  - Routes: `/api/admin/login-attempt`, `new-user`, `new-post`, `edit-post` and `validate-jwt`.
-  - `new-post` and `edit-post` require `title` and `content` to be strings (otherwise `status: 400` in the body), store the title as given and store the content through `sanitizePostContent()`.
-  - `verifyToken()` returns the verified JWT payload or `null`. It accepts HS256 only.
-  - `validateRequest(authorizationHeader, actions)` checks the permission bits in that verified payload.
-  - JWTs are signed with `JWT_SECRET` and expire after 365 days.
+  - Routes: `/api/admin/login-attempt`, `logout`, `me` (GET), `new-user`, `new-post` and `edit-post`.
+  - **The login is a cookie.** `login-attempt` sets `sb_session` to the JWT with `HttpOnly`, `SameSite=Strict`, `Path=/api`, a 14-day `Max-Age`, and `Secure` when `NODE_ENV=production`. The token never appears in a response body. `logout` clears the cookie; only the server can, since scripts can't see it.
+    - `SameSite=Strict` is the CSRF protection. Keep admin routes JSON-only (`express.json()` ignores other content types), and don't loosen `SameSite` without adding CSRF tokens.
+    - `login-attempt` returns `status: 500` (not 401) on a server error, so the login page can tell that apart from a wrong password.
+  - `new-post` and `edit-post` require `title` and `content` to be strings (otherwise `status: 400` in the body), store the title as given and store the content through `sanitizePostContent()`. `new-post` sets `posted_by` to the logged-in user's id and ignores any `posted_by` in the body.
+  - The JWT payload is only `{ id }`. Tokens are signed with `JWT_SECRET` (HS256) and last `tokenLifetime` (14 days). `login.astro` tells people "Logins last for 14 days", so change both together.
+  - `verifyToken()` returns the verified payload or `null`. It accepts HS256 only.
+  - `getUserFromToken(token)` verifies the token, then loads that user from `users` on every call. It returns `{ id, email, full_name, permissions }` or `null`. Tokens without a numeric `id`, such as the old 365-day ones, are refused. Database errors are thrown, not turned into `null`.
+  - `authorizeRequest(req, actions)` reads the `sb_session` cookie and returns the user if they have every permission in `actions`, otherwise `null`. Call it inside the route's `try`, so a database outage returns an error instead of a 401.
+  - `me` returns the current user, or `status: 401`. On a database error it returns `status: 500` instead, so pages don't log anyone out over an outage.
 - [postContent.js](postContent.js): `sanitizePostContent(content)`, the one place that decides what HTML a post body may contain.
   - It uses `sanitize-html` with an allowlist: `p, br, h2, h3, strong, em, ul, ol, li, blockquote, a`. Links keep only `href` (`http`, `https` or `mailto`) and always get `rel="noopener noreferrer"`. `b` and `i` become `strong` and `em`.
   - Content with no formatting tags is treated as plain text: it is escaped, blank lines become `<p>`s and single line breaks become `<br>`s. Old posts go through this path.
@@ -149,7 +155,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 - [generate-exif-db.sh](generate-exif-db.sh) builds `dist/images.db` from `dist/images`. It needs `exiftool` and `sqlite3`, which Heroku installs from [Aptfile](Aptfile), and it skips the step if either is missing.
 - [db.sql](db.sql) is a scratch file of schema and queries. It is not a migration system. [curls.md](curls.md) has example curl calls, and [archive-sources.md](archive-sources.md) lists sources for archive content.
 
-**API response convention:** most routes return `{ message, status, data }` with HTTP 200, even for errors. Clients check `data === null` or `status` in the body, not the HTTP status. Exceptions: `registrations` and `photo-data` use real 4xx/5xx statuses, and `validate-jwt` returns a bare boolean.
+**API response convention:** most routes return `{ message, status, data }` with HTTP 200, even for errors. Clients check `data === null` or `status` in the body, not the HTTP status. Exceptions: `registrations` and `photo-data` use real 4xx/5xx statuses.
 
 ### Environment variables (`.env`, gitignored)
 
@@ -160,12 +166,11 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 - `users.permissions` is a 16-character bit string.
 - Each index maps to `permissionList` in `auth.js`: `is-admin, new-post, edit-post, delete-post, new-user, edit-user, delete-user, read-racer, edit-racer`.
 - Index 0 (`is-admin`) grants everything.
-- The bit string is embedded in the JWT. On login it is also cached in `localStorage`, along with `id`, `token`, `displayName` and `email`. The server only trusts the copy in the JWT.
+- The server reads permissions from the `users` table on every admin request, so removing a user or changing their permissions takes effect immediately. Pages get the bit string from `GET /api/admin/me` on each load and use it only to show or hide admin links.
 
 ## Known issues / gotchas
 
 - **Rendering posts:** titles, author names and dates are plain text; set them with `textContent`. Only `post.content`, which the API has sanitized, may go in with `innerHTML` (as in `index.astro`). Never put any other API field in `innerHTML`.
-- **The client sets the author:** `new-post` takes `posted_by` from the request body, which comes from `localStorage.id`. The JWT payload doesn't include the user's id yet; add it there and read it on the server.
 - **Missing pages and routes:**
   - The dashboard links to `/admin/new-user` and `/admin/edit-user`, which have no pages.
   - Delete-post has neither a handler nor an API route.

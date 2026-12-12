@@ -24,3 +24,6 @@ pnpm-debug.log*
 .idea/
 
 *.sql
+
+# curl cookie jar from curls.md; holds a login token
+cookies.txt

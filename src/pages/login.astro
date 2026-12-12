@@ -9,6 +9,8 @@ import FormMessage from "../components/FormMessage.astro";
     <input id="email" type="email" inputmode="email" autocomplete="username" />
     <label for="password">Password</label>
     <input id="password" type="password" autocomplete="current-password" />
+    <!-- Matches tokenLifetime in auth.js. -->
+    <p class="login-duration">Logins last for 14 days. After that, you'll be asked to log in again.</p>
     <button id="login-button" type="submit">Log in</button>
     <FormMessage id="login-message" />
   </form>
@@ -56,6 +58,12 @@ import FormMessage from "../components/FormMessage.astro";
       return;
     }
 
+    if (login.status === 500) {
+      setBusy(false);
+      showLoginFailure("Couldn't log in because of a problem on the server. Try again in a moment.");
+      return;
+    }
+
     if (!login.data) {
       setBusy(false);
       // Deliberately doesn't say which one was wrong.
@@ -64,13 +72,23 @@ import FormMessage from "../components/FormMessage.astro";
       return;
     }
 
-    localStorage.setItem("id", login.data.id);
-    localStorage.setItem("token", login.data.token);
-    localStorage.setItem("displayName", login.data.displayName);
-    localStorage.setItem("email", login.data.email);
-    localStorage.setItem("permissions", login.data.permissions);
+    // The server has set the login cookie. Remove what older versions of the site kept in localStorage.
+    for (const key of ["id", "token", "displayName", "email", "permissions"]) {
+      localStorage.removeItem(key);
+    }
+
     window.location.href = "/admin/dashboard";
   };
 
   loginForm.addEventListener("submit", handleFormSubmit);
 </script>
+
+<style>
+  @layer components {
+    .login-duration {
+      margin-block: 1rem;
+      font-size: 0.875rem;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+    }
+  }
+</style>

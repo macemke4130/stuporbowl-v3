@@ -5,16 +5,19 @@
 <div id="private-route">
   <script is:inline>
     (async () => {
-      const tokenIsValid = await validateToken();
+      const currentUser = await getCurrentUser();
 
-      if (!tokenIsValid) {
-        localStorage.removeItem("token");
+      // Only a definite "not logged in" sends people to /login. If the server couldn't check (an outage),
+      // stay on the page; its own requests will show the error.
+      if (currentUser?.status === 401) {
         window.location.replace("/login");
         return;
       }
 
-      document.documentElement.setAttribute("data-user-logged-in", "true");
-      checkPermissions(localStorage.getItem("permissions"));
+      if (currentUser?.data) {
+        document.documentElement.setAttribute("data-user-logged-in", "true");
+        checkPermissions(currentUser.data.permissions);
+      }
     })();
   </script>
   <slot />
