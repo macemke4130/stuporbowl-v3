@@ -1,13 +1,13 @@
 ---
-import Layout from "../../../layouts/Layout.astro";
+import ArchiveRaceLayout from "../../../layouts/ArchiveRaceLayout.astro";
 import Submission from "../../../components/Submission.astro";
 import TextHero from "../../../components/TextHero.astro";
 ---
 
-<Layout>
-  <TextHero>
+<ArchiveRaceLayout>
+  <TextHero slot="hero">
     <h1>Stupor Bowl 4</h1>
-    <time datetime="2001-01-27">January 27th, 2001</time>
+    <time id="date-published" datetime="2001-01-27">January 27th, 2001</time>
   </TextHero>
   <Submission thing={"article"} />
-</Layout>
+</ArchiveRaceLayout>

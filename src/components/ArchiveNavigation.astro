@@ -1,0 +1,139 @@
+---
+// Previous / next race links plus the races around the current one. Rendered at the top and bottom of
+// every race page by ArchiveRaceLayout.
+import { racePages } from "../data/racePages";
+
+interface Props {
+  raceNumber: number;
+}
+
+const { raceNumber } = Astro.props;
+
+const currentIndex = racePages.findIndex((page) => page.number === raceNumber);
+
+if (currentIndex === -1) {
+  throw new Error(`ArchiveNavigation: no race page for Stupor Bowl ${raceNumber}.`);
+}
+
+const previousRace = racePages[currentIndex - 1];
+const nextRace = racePages[currentIndex + 1];
+
+// The current race plus up to 6 others, normally 3 on each side. Near the first or last race the window
+// shifts so there are still 6 others, which keeps the navigation the same width on every page.
+const windowSize = 7;
+const windowStart = Math.max(0, Math.min(currentIndex - 3, racePages.length - windowSize));
+const raceWindow = racePages.slice(windowStart, windowStart + windowSize);
+---
+
+<nav class="archive-navigation" aria-label="Archive">
+  <div class="archive-navigation-previous">
+    {previousRace ? (
+      <a href={previousRace.href} class="archive-navigation-step">
+        <span aria-hidden="true">‹</span> Previous Race
+      </a>
+    ) : (
+      <a role="link" aria-disabled="true" class="archive-navigation-step">
+        <span aria-hidden="true">‹</span> Previous Race
+      </a>
+    )}
+  </div>
+
+  <ol class="archive-navigation-races">
+    {raceWindow.map((race) =>
+      race.number === raceNumber ? (
+        <li>
+          {/* Screen readers ignore aria-current on a plain span, so the hidden text says it too. */}
+          <span class="archive-navigation-current" aria-current="page">
+            <span class="sr-only">Stupor Bowl </span>
+            {race.number}
+            <span class="sr-only">, current race</span>
+          </span>
+        </li>
+      ) : (
+        <li>
+          <a href={race.href} aria-label={`Stupor Bowl ${race.number}`}>
+            {race.number}
+          </a>
+        </li>
+      ),
+    )}
+  </ol>
+
+  <div class="archive-navigation-next">
+    {nextRace ? (
+      <a href={nextRace.href} class="archive-navigation-step">
+        Next Race <span aria-hidden="true">›</span>
+      </a>
+    ) : (
+      <a role="link" aria-disabled="true" class="archive-navigation-step">
+        Next Race <span aria-hidden="true">›</span>
+      </a>
+    )}
+  </div>
+</nav>
+
+<style>
+  @layer components {
+    .archive-navigation {
+      /* Phones: three lines (Previous, the race numbers, Next). Desktop: one row. */
+      display: grid;
+      justify-items: center;
+      row-gap: 0.75rem;
+      inline-size: 100%;
+      max-inline-size: var(--site-max-inline-size);
+      margin-inline: auto;
+      padding-block: 1.5rem;
+      padding-inline: 1rem;
+      font-size: 0.8rem;
+
+      @media (min-width: 992px) {
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        column-gap: 2rem;
+
+        .archive-navigation-previous {
+          justify-self: start;
+        }
+
+        .archive-navigation-next {
+          justify-self: end;
+        }
+      }
+    }
+
+    .archive-navigation-step[aria-disabled="true"] {
+      opacity: 0.4;
+      text-decoration: none;
+      cursor: not-allowed;
+    }
+
+    .archive-navigation-races {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      /* Undo the global list spacing (`:where(li:has(+ li))` in Layout), which would push all but the last number up. */
+      li {
+        margin-block: 0;
+      }
+
+      a,
+      .archive-navigation-current {
+        display: block;
+        min-inline-size: 2.2rem;
+        padding-block: 0.25rem;
+        text-align: center;
+      }
+
+      .archive-navigation-current {
+        border-radius: var(--round);
+        font-weight: bold;
+        color: var(--site-accent-color-text);
+        background-color: var(--site-accent-color);
+      }
+    }
+  }
+</style>

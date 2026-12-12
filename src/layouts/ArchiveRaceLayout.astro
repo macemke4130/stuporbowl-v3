@@ -1,0 +1,21 @@
+---
+// Layout for race pages at src/pages/archive/stupor-bowl-<number>/index.astro.
+// Order: the hero (passed with slot="hero"), the archive navigation, the page content, the archive navigation again.
+import Layout from "./Layout.astro";
+import ArchiveNavigation from "../components/ArchiveNavigation.astro";
+
+const match = Astro.url.pathname.match(/\/archive\/stupor-bowl-(\d+)\/?$/);
+
+if (!match) {
+  throw new Error(`ArchiveRaceLayout is only for /archive/stupor-bowl-<number> pages, not ${Astro.url.pathname}.`);
+}
+
+const raceNumber = Number(match[1]);
+---
+
+<Layout>
+  <slot name="hero" />
+  <ArchiveNavigation raceNumber={raceNumber} />
+  <slot />
+  <ArchiveNavigation raceNumber={raceNumber} />
+</Layout>

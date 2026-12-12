@@ -1,6 +1,6 @@
 ---
 import Hero from "../../../components/Hero.astro";
-import Layout from "../../../layouts/Layout.astro";
+import ArchiveRaceLayout from "../../../layouts/ArchiveRaceLayout.astro";
 import Submission from "../../../components/Submission.astro";
 import heroImage from "./images/lineup.jpg";
 
@@ -44,10 +44,10 @@ const sponsorList = [
 ];
 ---
 
-<Layout>
-  <Hero background={heroImage}>
+<ArchiveRaceLayout>
+  <Hero slot="hero" background={heroImage}>
     <h1>Stupor Bowl 20</h1>
-    <time datetime="2017-02-04">February 4th, 2017</time>
+    <time id="date-published" datetime="2017-02-04">February 4th, 2017</time>
   </Hero>
   <Submission thing={"article"} />
-</Layout>
+</ArchiveRaceLayout>

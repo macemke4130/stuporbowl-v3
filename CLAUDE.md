@@ -50,11 +50,20 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 - **Pages** ([src/pages/](src/pages/)):
   - `index.astro`: the Stupor Bowl 28 hero (Feb 13 2027) plus "Latest News" from `GET /api/posts`.
   - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page. `stupor-bowl-3` is the template:
-    - Each page starts with a hero: `<TextHero>`, or `<Hero>` when there's a background image.
-    - The hero holds `<h1>Stupor Bowl N</h1>` and `<time datetime="YYYY-MM-DD">Month Dth, YYYY</time>`. These are written statically in each page, using the dates from `races.ts`.
+    - Race pages use [ArchiveRaceLayout](src/layouts/ArchiveRaceLayout.astro), not `Layout`, and pass their hero with `slot="hero"`. The layout:
+      - reads the race number from the URL
+      - renders the hero, then `<ArchiveNavigation>`, then the page content, then `<ArchiveNavigation>` again
+    - [ArchiveNavigation](src/components/ArchiveNavigation.astro) shows "Previous Race", the current race plus 6 around it, and "Next Race".
+      - The window shifts near the first and last race, so there are always 7 numbers.
+      - At the ends, Previous or Next is a link with no address and `aria-disabled="true"`, dimmed and skipped by Tab.
+      - On phones it stacks onto three lines.
+    - [src/data/racePages.ts](src/data/racePages.ts) is the build-time list of race pages, found by scanning the `stupor-bowl-N/` folders. Both `ArchiveNavigation` and the site nav's archive menu use it.
+    - Each page starts with a hero: `<TextHero slot="hero">`, or `<Hero slot="hero">` when there's a background image.
+    - The hero holds `<h1>Stupor Bowl N</h1>` and `<time id="date-published" datetime="YYYY-MM-DD">Month Dth, YYYY</time>`. These are written statically in each page, using the dates from `races.ts`.
+    - The `id` is what gives the page its date in the RSS feed. Keep it on new race pages.
     - Pages with missing content end with `<Submission>`, placed after the hero.
     - Every race's number, date and optional title live in [src/data/races.ts](src/data/races.ts). The overview page (`archive/index.astro`) lists all of them, and keeps its card images in a map keyed by race number.
-    - The nav's **Archive** button opens a menu that `SiteNavigation.astro` builds when the site builds: a "See all" link, then one link per `archive/stupor-bowl-N/` folder, newest first.
+    - The nav's **Archive** button opens a menu that `SiteNavigation.astro` builds from `racePages.ts`: a "See all" link, then one link per `archive/stupor-bowl-N/` folder, newest first.
       - Each link is `<span class="race-number">Stupor Bowl N</span> <span class="race-year">YYYY</span>`. The year sits on its own line at 80% size.
       - The space between the spans is an explicit `{" "}`, because Astro's HTML compression removes the newline. Without it, screen readers would read "Stupor Bowl 272026".
       - The desktop flyout uses three columns.

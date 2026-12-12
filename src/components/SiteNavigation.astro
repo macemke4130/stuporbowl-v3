@@ -1,5 +1,5 @@
 ---
-import { races, raceYear } from "../data/races";
+import { racePages } from "../data/racePages";
 
 interface Props {
   // The layout renders this component twice (mobile and desktop), so IDs need a per-copy suffix.
@@ -9,26 +9,8 @@ interface Props {
 const { variant } = Astro.props;
 const archiveMenuId = `archive-menu-${variant}`;
 
-// Build time: one menu link per race that has a page at src/pages/archive/stupor-bowl-<number>/index.astro.
-// Only the file paths are used; the pages themselves are never imported here.
-const racePagePaths = Object.keys(import.meta.glob("../pages/archive/stupor-bowl-*/index.astro"));
-
-const archiveLinks = racePagePaths
-  .map((pagePath) => {
-    const match = pagePath.match(/\/archive\/(stupor-bowl-(\d+))\/index\.astro$/);
-    if (!match) return null;
-
-    const [, slug, number] = match;
-    const race = races.find((race) => race.number === Number(number));
-
-    if (!race) {
-      throw new Error(`src/pages/archive/${slug} has no matching race in src/data/races.ts. Add Stupor Bowl ${number} there.`);
-    }
-
-    return { href: `/archive/${slug}`, number: race.number, year: raceYear(race) };
-  })
-  .filter((link) => link !== null)
-  .sort((a, b) => b.number - a.number);
+// One menu link per race page, newest first.
+const archiveLinks = [...racePages].reverse();
 ---
 
 <div role="listitem">
