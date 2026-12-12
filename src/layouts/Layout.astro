@@ -11,22 +11,11 @@ import SiteNavigation from "../components/SiteNavigation.astro";
     <link rel="icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
     <script is:inline>
-      const env = (() => {
-        if (window.location.hostname.includes("localhost")) {
-          return "http://localhost:3004";
-        }
-
-        if (window.location.hostname.includes("192")) {
-          return `http://${window.location.hostname}:3004`;
-        }
-
-        return "";
-      })();
-
+      // Always same-origin: Express serves /api in production, and the Vite proxy forwards it in dev.
       const api = async (apiPath, method = "GET", body) => {
         try {
           const headers = { Authorization: `Bearer ${localStorage.getItem("token")}`, "Content-Type": "application/json", Accept: "application/json" };
-          const request = await fetch(`${env}/api/${apiPath}`, {
+          const request = await fetch(`/api/${apiPath}`, {
             method,
             headers,
             body: JSON.stringify(body),
@@ -74,7 +63,10 @@ import SiteNavigation from "../components/SiteNavigation.astro";
     <header>
       <div class="header-container">
         <div id="site-title">
-          <a href="/"><span class="site-name">Stupor Bowl</span><span class="tld">.org</span></a>
+          <a href="/">
+            <span class="site-name">Stupor Bowl</span>
+            <span class="tld">.org</span>
+          </a>
         </div>
         <nav id="mobile-navigation" aria-label="Main">
           <div role="list">
@@ -87,8 +79,12 @@ import SiteNavigation from "../components/SiteNavigation.astro";
           </div>
         </nav>
         <button id="site-hamburger" aria-label="Navigation" aria-expanded="false" aria-controls="mobile-navigation">
-          <span id="hamburger-closed" aria-hidden="true">≡</span>
-          <span id="hamburger-open" aria-hidden="true">×</span>
+          <span id="hamburger-closed" aria-hidden="true">
+            ≡
+          </span>
+          <span id="hamburger-open" aria-hidden="true">
+            ×
+          </span>
         </button>
       </div>
     </header>
@@ -97,9 +93,13 @@ import SiteNavigation from "../components/SiteNavigation.astro";
     </main>
     <footer id="site-footer">
       <div>
-        <a href="mailto:stuporbowl-mpls@proton.me" class="footer-contact-link">Contact</a>
+        <a href="mailto:stuporbowl-mpls@proton.me" class="footer-contact-link">
+          Contact
+        </a>
       </div>
-      <div id="mobile-footer-cr">Copyright Stupor Bowl MPLS <br /> 1998 until forever</div>
+      <div id="mobile-footer-cr">
+        Copyright Stupor Bowl MPLS <br /> 1998 until forever
+      </div>
       <div id="desktop-footer-cr">Copyright Stupor Bowl MPLS | 1998 until forever</div>
     </footer>
 
@@ -599,7 +599,7 @@ import SiteNavigation from "../components/SiteNavigation.astro";
     window.location = "/";
   };
 
-  logoutButtons.forEach((button) => button.addEventListener("click", logUserOut));
+  logoutButtons?.forEach((button) => button.addEventListener("click", logUserOut));
 </script>
 
 <script is:inline>

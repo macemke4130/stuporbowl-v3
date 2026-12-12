@@ -1,6 +1,11 @@
 # CLAUDE.md
 
-Website for **Stupor Bowl**, an annual alleycat bike race in Minneapolis (stuporbowl.org). The repo has two parts: an Astro static frontend and a small Express + MySQL API with JWT-based admin auth. It is deployed on Heroku.
+Website for **Stupor Bowl**, an annual alleycat bike race in Minneapolis (stuporbowl.org). The repo has two parts:
+
+- a static Astro site: the homepage with news, a race archive, articles, racer registration, and a small admin area
+- an Express 5 API: MySQL for posts, users and registrations, JWT admin auth, a read-only SQLite database of photo EXIF data, and an RSS feed
+
+It deploys to Heroku as **one Express process**. That process serves both `dist/` and `/api` on the same port.
 
 See also [AGENTS.md](AGENTS.md) for Astro dev-server conventions and doc links.
 
@@ -8,46 +13,95 @@ See also [AGENTS.md](AGENTS.md) for Astro dev-server conventions and doc links.
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Runs `astro dev --host` (port 4321) and the Express API under nodemon (`server.js`, port 3001) together via `concurrently` |
-| `npm run build` | `astro build` → `dist/` (Heroku runs this through `heroku-postbuild`) |
-| `npm start` | `node server.js`, the production entry point |
-| `npm run preview` | Astro preview of the build |
+| `npm run dev` | Runs `astro dev --host` (port 4321) and the Express API under nodemon (`server.js`, on `PORT` from `.env`) together via `concurrently` |
+| `npm run build` | `astro build` → `dist/`, then `generate-rss-manifest.js` → `dist/static-posts.json`, then `generate-exif-db.sh` → `dist/images.db`. Heroku runs this through `heroku-postbuild` |
+| `npm start` | `node server.js`, the production entry point. Set `NODE_ENV=production` so it also serves `dist/` |
+| `npm run preview` | Astro preview of the build. It has no API, so use `npm start` to test the API with the build |
 
 There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
+
+## How the browser reaches the API
+
+- The browser **always calls relative `/api/...` URLs**. Never hardcode a host or port.
+- **Production:** Express serves the built site and `/api` on the same origin.
+- **Development:** the Vite proxy in [astro.config.mjs](astro.config.mjs) forwards `/api` from port 4321 to Express on `PORT`, which it reads from `.env`. It also strips the `Origin` header, so pages opened from a LAN IP (a phone, for example) get past the CORS check without being added to the CORS list.
+- The CORS list in [server.js](server.js) only matters for cross-origin callers.
 
 ## Architecture
 
 ### Frontend (`src/`), Astro, static output
-- [src/layouts/Layout.astro](src/layouts/Layout.astro): the single site layout. It holds **all global CSS** (`<style is:global>`): design tokens in `:root` (`--site-*`, `--standard-spacing`, and so on), the custom `sb` font (`src/assets/fonts/*.woff`), and cascade layers `reset, defaults, layout, components, utilities, overrides`. Put new global styles in the matching `@layer`. The site is dark themed, uses logical properties (`inline-size`, `margin-block`) and is mobile first, with the main breakpoint at 992px.
-- [src/pages/index.astro](src/pages/index.astro): the current homepage, a temporary landing page for Stupor Bowl 28 (Feb 13 2027) with calls for sponsors and volunteers. Images are imported from `src/assets/images/` and rendered with `astro/components/Image.astro`.
-- [src/pages/login.astro](src/pages/login.astro) and [src/pages/admin/](src/pages/admin/): the admin area (dashboard, new post, list or edit posts). Every page is client-side only and uses `<script is:inline>` to call the API.
-- [src/components/privateRoute.astro](src/components/privateRoute.astro): wraps admin page content. It stays hidden until the client validates the JWT in `localStorage` through `POST /api/admin/validate-jwt`, and otherwise redirects to `/login`. It sets `data-user-logged-in` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.
-- [src/components/SiteNavigation.astro](src/components/SiteNavigation.astro): nav links. It is **currently not rendered** because the nav was removed for the temporary homepage. Most of the routes it links to (`/about`, `/faq`, …) don't exist yet.
-- [src/utils.ts](src/utils.ts): the `api(uri, method, body)` fetch helper.
 
-Styling convention: component-scoped `<style>` blocks with native CSS nesting, with no Tailwind or CSS framework.
+- [src/layouts/Layout.astro](src/layouts/Layout.astro): the single site layout.
+  - `<head>` contains inline scripts that define the **page-wide globals** `api(path, method = "GET", body)`, `validateToken()` and `checkPermissions()`.
+    - `api()` sends `Authorization: Bearer <localStorage.token>` on every request and returns the parsed JSON.
+    - On load, the layout checks the token. If it's valid, it sets `data-user-logged-in`, `data-is-admin` or `data-is-organizer` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.
+  - It renders the header, with mobile and desktop copies of `SiteNavigation`, and the footer.
+  - Scripts at the end of the file wire up the hamburger menu and the `.logout-button`s.
+  - It holds **all global CSS** in `<style is:global>`:
+    - design tokens in `:root` (`--site-*`, `--article-inline-size`, and so on)
+    - the custom `sb` font (`src/assets/fonts/*.woff`)
+    - cascade layers `reset, defaults, layout, components, utilities, overrides`. Put new global styles in the matching `@layer`.
+  - The site is dark themed, uses logical properties (`inline-size`, `margin-block`) and is mobile first, with the main breakpoint at 992px.
+- **Pages** ([src/pages/](src/pages/)):
+  - `index.astro`: the Stupor Bowl 28 hero (Feb 13 2027) plus "Latest News" from `GET /api/posts`.
+  - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page, and race pages with missing content use `<Submission>`.
+  - `articles/`: code of conduct, FAQ and mission statement.
+  - `registration/stupor-bowl-28.astro`: the racer sign-up form, which posts to `/api/registrations/2027`.
+  - `login.astro` and `admin/`: dashboard, new post, list posts and edit post.
+  - `404.astro`.
+- **Components** ([src/components/](src/components/)):
+  - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Organizers`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper).
+  - `privateRoute.astro` wraps admin pages. It redirects to `/login` when `validateToken()` fails, and it relies on the layout's globals.
+- **RSS:** `generate-rss-manifest.js` scans `dist/articles` and `dist/archive` after the build. A page is skipped if it has no `<h1>`, and it gets a date only if it has `<time id="date-published" datetime="...">`; see `articles/faq.astro`. Pages without that tag still appear in the feed, dated 1970.
+- **Client code convention:** page scripts are `<script is:inline>`, unbundled. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `validateToken`, `checkPermissions`, `logoutButtons`, `hamburgerButton`, …) in page scripts.
+- **Styling:** component-scoped `<style>` blocks with native CSS nesting. No Tailwind or CSS framework.
 
 ### Backend (repo root), Express 5 (ESM)
-- [server.js](server.js): app setup, CORS allowlist (localhost:4321, the Heroku app and www.stuporbowl.org), and the public routes `GET /api/health`, `/api/racers/2026` (table `year2026`), `/api/posts` and `/api/post/:id`. In production (`NODE_ENV=production`) it also serves `dist/` with a catch-all to `dist/index.html`.
-- [auth.js](auth.js): an Express router mounted at the top level. It handles `/api/admin/login-attempt`, `new-user`, `new-post`, `edit-post` and `validate-jwt`. JWTs are signed with `JWT_SECRET` and expire after 365 days.
-- [dbConnect.js](dbConnect.js): the mysql2 pool and a `query(sql, values)` promise wrapper that logs every formatted SQL statement. `prepData(obj)` builds `columns` / `?` marks / `values` for INSERTs, and `apiRoute = "/api"`.
+
+- [server.js](server.js): app setup, the CORS list and these routes:
+  - `GET /api/health`
+  - `GET /api/posts` and `GET /api/post/:id`
+  - `POST /api/registrations/2027`: public. In a transaction, it increments `racer_counters` and inserts into `registrations`.
+  - `POST /api/images/photo-data`: takes `{ filenames: [] }` and returns EXIF and GPS rows from `images.db` (SQLite through better-sqlite3, read-only). No page calls it yet.
+  - `GET /rss.xml`: merges MySQL posts with `dist/static-posts.json`.
+  - In production, it also serves `express.static("dist")` with a catch-all to `dist/index.html`.
+- [auth.js](auth.js): an Express router mounted at the top level.
+  - Routes: `/api/admin/login-attempt`, `new-user`, `new-post`, `edit-post` and `validate-jwt`.
+  - `verifyToken()` returns the verified JWT payload or `null`. It accepts HS256 only.
+  - `validateRequest(authorizationHeader, actions)` checks the permission bits in that verified payload.
+  - JWTs are signed with `JWT_SECRET` and expire after 365 days.
+- [dbConnect.js](dbConnect.js): the mysql2 pool.
+  - `query(sql, values)` is a promise wrapper. It logs every formatted statement.
+  - `transaction(cb)` runs the queries in `cb` on one connection and rolls back if any of them fail.
+  - `prepData(obj)` builds `columns`, `?` marks and `values` from an object's keys. **Only pass it server-built objects**, because the keys become SQL column names unescaped.
+  - It also exports `apiRoute = "/api"`.
 - [config/index.js](config/index.js): reads `.env` with dotenv.
-- [db.sql](db.sql): a scratch file of schema and queries (`users`, `posts`). It is not a migration system.
-- [curls.md](curls.md): example curl calls for the API.
+- [generate-exif-db.sh](generate-exif-db.sh) builds `dist/images.db` from `dist/images`. It needs `exiftool` and `sqlite3`, which Heroku installs from [Aptfile](Aptfile), and it skips the step if either is missing.
+- [db.sql](db.sql) is a scratch file of schema and queries. It is not a migration system. [curls.md](curls.md) has example curl calls, and [archive-sources.md](archive-sources.md) lists sources for archive content.
+
+**API response convention:** most routes return `{ message, status, data }` with HTTP 200, even for errors. Clients check `data === null` or `status` in the body, not the HTTP status. Exceptions: `registrations` and `photo-data` use real 4xx/5xx statuses, and `validate-jwt` returns a bare boolean.
 
 ### Environment variables (`.env`, gitignored)
-`JAWSDB_URL` (used as the MySQL **host**), `DB_USER`, `DB_PASS`, `DB_SCHEMA`, `JWT_SECRET`, `PORT` and `NODE_ENV`.
+
+`JAWSDB_URL` (used as the MySQL **host**), `DB_USER`, `DB_PASS`, `DB_SCHEMA`, `JWT_SECRET`, `PORT` (3004 locally; Heroku sets its own) and `NODE_ENV`.
 
 ### Permissions model
-`users.permissions` is a 16-character bit string. Each index maps to `permissionList` in `auth.js`: `is-admin, new-post, edit-post, delete-post, new-user, edit-user, delete-user, read-racer, edit-racer`. Index 0 (`is-admin`) grants everything. The bit string is embedded in the JWT and also cached in `localStorage` on login, along with `id`, `token`, `displayName` and `email`.
+
+- `users.permissions` is a 16-character bit string.
+- Each index maps to `permissionList` in `auth.js`: `is-admin, new-post, edit-post, delete-post, new-user, edit-user, delete-user, read-racer, edit-racer`.
+- Index 0 (`is-admin`) grants everything.
+- The bit string is embedded in the JWT. On login it is also cached in `localStorage`, along with `id`, `token`, `displayName` and `email`. The server only trusts the copy in the JWT.
 
 ## Known issues / gotchas
 
-Check for these before you build on the admin area:
-
-- **`api()` is not defined in the browser.** Inline scripts (`login.astro`, `admin/*`, `privateRoute.astro`) call a global `api(...)`, but `src/utils.ts` is never imported or exposed, and `is:inline` scripts can't import modules. The admin flow doesn't work until this is wired up.
-- **Port mismatch.** `src/utils.ts` and `curls.md` point at `http://localhost:3004`, but the server defaults to port 3001, and so does the Vite `/api` proxy in [astro.config.mjs](astro.config.mjs). Prefer relative `/api/...` URLs so that both the dev proxy and same-origin production work.
-- **The `Layout.astro` inline script** attaches a listener to `#logout-button`, which no longer exists now that the nav is removed. This throws a null error on every page.
-- **Auth weaknesses in `auth.js`:** `validateRequest` doesn't `await` the async `validateJWT`, so the `=== false` check never trips and an invalid signature is not rejected. The login query interpolates `email` straight into SQL, which allows injection; use `?` placeholders as the other queries do.
-- `showMessage`, `showLoginFailure` and `showPostFailure` are called but never defined. `/admin/new-user` and `/admin/edit-user` are linked from the dashboard but have no pages, and delete-post has no API route.
-- `edit-posts.astro` builds HTML from post data with `innerHTML`, which is an XSS risk.
+- **SQL injection in `POST /api/registrations/2027` (public, no login):** it calls `prepData(req.body)`, so a client can inject SQL through the request's key names. Build the column list on the server, as `new-post` does.
+- **XSS:** `index.astro` (the public homepage) and `admin/edit-posts.astro` render post fields with `innerHTML`. Use `textContent` or `createElement`.
+- **The client sets the author:** `new-post` takes `posted_by` from the request body, which comes from `localStorage.id`. The JWT payload doesn't include the user's id yet; add it there and read it on the server.
+- **Undefined functions:** `showMessage` (in `edit-post.astro`), `showLoginFailure` (in `login.astro`) and `showPostFailure` (in `new-post.astro`) are called but never defined.
+- **Missing pages and routes:**
+  - The dashboard links to `/admin/new-user` and `/admin/edit-user`, which have no pages.
+  - Delete-post has neither a handler nor an API route.
+  - The nav links to `/about`, `/coverage` and `/contact`, which have no pages.
+  - RSS items for database posts point to `/news/:id`, which has no page.
+- **`PublishedOn.astro` doesn't work with RSS:** it puts `id="date-published"` on its `<div>` instead of the `<time>`, and the `<time>` has no text. No page uses it yet.
+- **Logged secrets:** `query()` logs every SQL statement, including password hashes from `new-user`.

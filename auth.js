@@ -17,23 +17,29 @@ const unauthorizedResponse = {
 
 const permissionList = ["is-admin", "new-post", "edit-post", "delete-post", "new-user", "edit-user", "delete-user", "read-racer", "edit-racer"];
 
-const validateJWT = async (tokenFromClient) => {
-  return jwt.verify(tokenFromClient, privateKey, function (err, decoded) {
-    return err ? false : true;
-  });
+// Returns the verified payload, or null if the token is missing, expired, or has a bad signature.
+const verifyToken = (tokenFromClient) => {
+  if (typeof tokenFromClient !== "string" || tokenFromClient === "") return null;
+
+  try {
+    return jwt.verify(tokenFromClient, privateKey, { algorithms: ["HS256"] });
+  } catch {
+    return null;
+  }
 };
 
-const validateRequest = (token, actions) => {
-  token = token.split("Bearer ")[1];
-
-  const tokenIsValid = validateJWT(token);
-
-  if (tokenIsValid === false) {
+const validateRequest = (authorizationHeader, actions) => {
+  if (typeof authorizationHeader !== "string" || !authorizationHeader.startsWith("Bearer ")) {
     return false;
   }
 
-  const decodedPayload = jwt.decode(token);
-  const userPermissions = decodedPayload.permissions.split("").map((str) => Number(str));
+  const payload = verifyToken(authorizationHeader.slice("Bearer ".length));
+
+  if (!payload || typeof payload.permissions !== "string") {
+    return false;
+  }
+
+  const userPermissions = payload.permissions.split("").map((str) => Number(str));
 
   const isAdmin = !!userPermissions[0];
   if (isAdmin) return true;
@@ -54,11 +60,23 @@ const router = express.Router();
 
 router.post(`${apiRoute}/admin/login-attempt`, async (req, res) => {
   try {
-    const { email: emailFromClient, password: passwordFromClient } = req.body;
+    const { email: emailFromClient, password: passwordFromClient } = req.body ?? {};
 
-    const sql = await query(`SELECT id, email, password, permissions, full_name FROM users WHERE email = "${emailFromClient}" LIMIT 1`);
+    // Only accept strings: mysql2 expands objects passed to `?` into `key` = value pairs.
+    if (typeof emailFromClient !== "string" || typeof passwordFromClient !== "string") {
+      res.json(unauthorizedResponse);
+      return;
+    }
+
+    const sql = await query(`SELECT id, email, password, permissions, full_name FROM users WHERE email = ? LIMIT 1`, [emailFromClient]);
 
     const userFromServer = sql[0];
+
+    if (!userFromServer) {
+      res.json(unauthorizedResponse);
+      return;
+    }
+
     const passwordMatch = await bcrypt.compare(passwordFromClient, userFromServer.password);
 
     if (passwordMatch) {
@@ -159,9 +177,10 @@ router.post(`${apiRoute}/admin/new-post`, async (req, res) => {
   }
 
   try {
-    const data = prepData(req.body);
+    // Column names are fixed here, never taken from the request body.
+    const { title, content, posted_by } = req.body ?? {};
 
-    const sql = await query(`INSERT INTO posts (${data.columns}) VALUES (${data.marks})`, data.values);
+    const sql = await query(`INSERT INTO posts (title, content, posted_by) VALUES (?, ?, ?)`, [title, content, posted_by]);
 
     res.json(sql);
   } catch (error) {
@@ -177,8 +196,7 @@ router.post(`${apiRoute}/admin/new-post`, async (req, res) => {
 
 router.post(`${apiRoute}/admin/validate-jwt`, async (req, res) => {
   const tokenFromClient = req.body.token;
-  const isValidToken = await validateJWT(tokenFromClient);
-  res.json(isValidToken);
+  res.json(verifyToken(tokenFromClient) !== null);
 });
 
 (async () => {})();
