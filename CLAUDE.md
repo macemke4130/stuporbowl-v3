@@ -40,6 +40,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - On desktop the archive menu is a flyout. It closes on Escape, a click outside it, or when focus leaves it.
     - On mobile, inside the hamburger menu, it expands in place like an accordion.
     - The nav CSS, including the archive menu's, lives in `Layout.astro`.
+    - `header` has `position: relative; z-index: 100`, so its menus cover the page. Keep page and component `z-index` values below 100.
   - Scripts at the end of the file wire up the hamburger menu and the `.logout-button`s.
   - It holds **all global CSS** in `<style is:global>`:
     - design tokens in `:root` (`--site-*`, `--article-inline-size`, and so on)

@@ -459,6 +459,7 @@ import SiteNavigation from "../components/SiteNavigation.astro";
       background-color: var(--primary-button-color);
       padding-inline: 0.5rem;
       padding-block: 1rem;
+      border-block-end: 1px solid;
 
       [role="list"] {
         [role="listitem"] {
@@ -553,6 +554,11 @@ import SiteNavigation from "../components/SiteNavigation.astro";
     }
 
     header {
+      /* The header and its menus (hamburger dropdown, archive flyout) always sit above page content.
+         Page content must stay below z-index 100; <dialog> modals use the top layer and still cover this. */
+      position: relative;
+      z-index: 100;
+
       .header-container {
         position: relative;
         align-content: center;
@@ -695,6 +701,11 @@ import SiteNavigation from "../components/SiteNavigation.astro";
     if (mobileMenuIsExpanded) {
       mobileNavigationMenu.setAttribute("data-expanded", "false");
       target.setAttribute("aria-expanded", "false");
+
+      // Collapse the archive menu too, so it starts closed the next time the hamburger opens.
+      mobileNavigationMenu.querySelector(".archive-menu-button")?.setAttribute("aria-expanded", "false");
+      const mobileArchivePanel = mobileNavigationMenu.querySelector(".archive-menu-panel");
+      if (mobileArchivePanel) mobileArchivePanel.hidden = true;
     } else {
       mobileNavigationMenu.setAttribute("data-expanded", "true");
       target.setAttribute("aria-expanded", "true");
