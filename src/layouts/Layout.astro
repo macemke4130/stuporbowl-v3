@@ -374,16 +374,20 @@ import SiteNavigation from "../components/SiteNavigation.astro";
 
     /* Archive menu button: styled like the nav links. Not `button.link`, which is unlayered and would win over these rules. */
     .archive-menu-button {
+      min-block-size: 0;
       padding-block: 0;
       padding-inline: 0;
       border-radius: 0;
       font-weight: inherit;
+      line-height: inherit;
       color: inherit;
       background-color: transparent;
+      /* Same underline as the links, from the `:where(a)` rule in the defaults layer. */
       text-decoration: underline;
       text-decoration-color: #fff5;
       text-decoration-color: color-mix(in srgb, currentColor, transparent 50%);
-      text-underline-offset: 2px;
+      text-underline-offset: 1.8px;
+      text-decoration-thickness: 0.5px;
 
       .archive-menu-indicator {
         display: inline-block;
@@ -694,23 +698,34 @@ import SiteNavigation from "../components/SiteNavigation.astro";
   const hamburgerButton = document.querySelector("#site-hamburger");
   const mobileNavigationMenu = document.querySelector("#mobile-navigation");
 
-  const handleHamburgerClick = (event) => {
-    const target = event.currentTarget;
-    const mobileMenuIsExpanded = target.getAttribute("aria-expanded") === "true";
+  const closeMobileMenu = () => {
+    mobileNavigationMenu.setAttribute("data-expanded", "false");
+    hamburgerButton.setAttribute("aria-expanded", "false");
+
+    // Collapse the archive menu too, so it starts closed the next time the hamburger opens.
+    mobileNavigationMenu.querySelector(".archive-menu-button")?.setAttribute("aria-expanded", "false");
+    const mobileArchivePanel = mobileNavigationMenu.querySelector(".archive-menu-panel");
+    if (mobileArchivePanel) mobileArchivePanel.hidden = true;
+  };
+
+  const handleHamburgerClick = () => {
+    const mobileMenuIsExpanded = hamburgerButton.getAttribute("aria-expanded") === "true";
 
     if (mobileMenuIsExpanded) {
-      mobileNavigationMenu.setAttribute("data-expanded", "false");
-      target.setAttribute("aria-expanded", "false");
-
-      // Collapse the archive menu too, so it starts closed the next time the hamburger opens.
-      mobileNavigationMenu.querySelector(".archive-menu-button")?.setAttribute("aria-expanded", "false");
-      const mobileArchivePanel = mobileNavigationMenu.querySelector(".archive-menu-panel");
-      if (mobileArchivePanel) mobileArchivePanel.hidden = true;
+      closeMobileMenu();
     } else {
       mobileNavigationMenu.setAttribute("data-expanded", "true");
-      target.setAttribute("aria-expanded", "true");
+      hamburgerButton.setAttribute("aria-expanded", "true");
     }
   };
 
   hamburgerButton.addEventListener("click", handleHamburgerClick);
+
+  // Close the hamburger menu when the viewport crosses from mobile to desktop.
+  // Keep this query in sync with the `min-width: 992px` breakpoint in the CSS above.
+  const desktopBreakpoint = window.matchMedia("(min-width: 992px)");
+
+  desktopBreakpoint.addEventListener("change", (event) => {
+    if (event.matches) closeMobileMenu();
+  });
 </script>
