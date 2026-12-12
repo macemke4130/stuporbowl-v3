@@ -37,7 +37,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - On load, the layout checks the token. If it's valid, it sets `data-user-logged-in`, `data-is-admin` or `data-is-organizer` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.
   - It renders the header, with mobile and desktop copies of `SiteNavigation`, and the footer.
     - Each copy gets a `variant` prop so their IDs don't collide.
-    - On desktop the archive menu is a flyout. It closes on Escape, a click outside it, or when focus leaves it.
+    - On desktop the archive menu is a flyout. It closes on Escape, on a click elsewhere in the page, or when focus moves elsewhere in the page. Switching to another window or the developer tools leaves it open.
     - On mobile, inside the hamburger menu, it expands in place like an accordion.
     - The nav CSS, including the archive menu's, lives in `Layout.astro`.
     - `header` has `position: relative; z-index: 100`, so its menus cover the page. Keep page and component `z-index` values below 100.
@@ -51,7 +51,10 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `index.astro`: the Stupor Bowl 28 hero (Feb 13 2027) plus "Latest News" from `GET /api/posts`.
   - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page, and race pages with missing content use `<Submission>`.
     - Every race's number, date and optional title live in [src/data/races.ts](src/data/races.ts). The overview page (`archive/index.astro`) lists all of them, and keeps its card images in a map keyed by race number.
-    - The nav's **Archive** button opens a menu that `SiteNavigation.astro` builds when the site builds: a "See all" link, then one "Stupor Bowl N - YYYY" link per `archive/stupor-bowl-N/` folder, newest first.
+    - The nav's **Archive** button opens a menu that `SiteNavigation.astro` builds when the site builds: a "See all" link, then one link per `archive/stupor-bowl-N/` folder, newest first.
+      - Each link is `<span class="race-number">Stupor Bowl N</span> <span class="race-year">YYYY</span>`. The year sits on its own line at 80% size.
+      - The space between the spans is an explicit `{" "}`, because Astro's HTML compression removes the newline. Without it, screen readers would read "Stupor Bowl 272026".
+      - The desktop flyout uses three columns.
     - Adding a race folder adds it to the menu. If a folder has no matching entry in `races.ts`, the build fails.
   - `articles/`: code of conduct, FAQ and mission statement.
   - `registration/stupor-bowl-28.astro`: the racer sign-up form, which posts to `/api/registrations/2027`.

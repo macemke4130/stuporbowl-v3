@@ -400,6 +400,14 @@ import SiteNavigation from "../components/SiteNavigation.astro";
       }
     }
 
+    /* Archive menu links (desktop flyout and mobile accordion): race number, then the year on its own line. */
+    .archive-menu-list {
+      .race-year {
+        display: block;
+        font-size: 0.8em;
+      }
+    }
+
     #desktop-navigation {
       display: none;
 
@@ -433,7 +441,7 @@ import SiteNavigation from "../components/SiteNavigation.astro";
       }
 
       .archive-menu-list {
-        columns: 2;
+        columns: 3;
         column-gap: 2rem;
 
         li {

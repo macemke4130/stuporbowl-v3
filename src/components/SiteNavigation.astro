@@ -25,7 +25,7 @@ const archiveLinks = racePagePaths
       throw new Error(`src/pages/archive/${slug} has no matching race in src/data/races.ts. Add Stupor Bowl ${number} there.`);
     }
 
-    return { href: `/archive/${slug}`, label: `Stupor Bowl ${race.number} - ${raceYear(race)}`, number: race.number };
+    return { href: `/archive/${slug}`, number: race.number, year: raceYear(race) };
   })
   .filter((link) => link !== null)
   .sort((a, b) => b.number - a.number);
@@ -47,7 +47,8 @@ const archiveLinks = racePagePaths
   <button type="button" class="archive-menu-button" aria-expanded="false" aria-controls={archiveMenuId}>
     Archive<span class="archive-menu-indicator" aria-hidden="true">▾</span>
   </button>
-  <div id={archiveMenuId} class="archive-menu-panel" hidden>
+  <!-- tabindex="-1": a click on the panel's background keeps focus inside the menu (not in the Tab order). -->
+  <div id={archiveMenuId} class="archive-menu-panel" tabindex="-1" hidden>
     <ul class="archive-menu-list">
       <li class="archive-menu-see-all">
         <a href="/archive" class="prefetch">See all</a>
@@ -55,7 +56,10 @@ const archiveLinks = racePagePaths
       {
         archiveLinks.map((link) => (
           <li>
-            <a href={link.href}>{link.label}</a>
+            <a href={link.href}>
+              <span class="race-number">Stupor Bowl {link.number}</span>{" "}
+              <span class="race-year">{link.year}</span>
+            </a>
           </li>
         ))
       }
@@ -118,7 +122,20 @@ const archiveLinks = racePagePaths
     // hamburger menu and stays open until its button is pressed again.
     if (menu.dataset.variant === "desktop") {
       menu.addEventListener("focusout", (event) => {
-        if (!menu.contains(event.relatedTarget as Node | null)) setOpen(menu, false);
+        if (menu.contains(event.relatedTarget as Node | null)) return;
+
+        // Wait until focus has settled, then close only if focus landed on another element in this
+        // page (e.g. tabbing out). Leave it open when:
+        // - the whole page lost focus (the user switched to another window or the developer tools)
+        // - focus fell back to <body>, which a click on something non-focusable does. Clicks are
+        //   handled by the document click listener below, which ignores clicks inside the menu.
+        setTimeout(() => {
+          if (!document.hasFocus()) return;
+
+          const focused = document.activeElement;
+          if (!focused || focused === document.body) return;
+          if (!menu.contains(focused)) setOpen(menu, false);
+        });
       });
     }
   });
