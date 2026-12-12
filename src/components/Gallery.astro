@@ -1,0 +1,373 @@
+---
+// A race's photo gallery, as a carousel: one large photo above a row of thumbnails, in the order the photos were
+// taken, across every photographer. Photos come from getGalleryPhotos() in src/data/gallery.ts.
+//
+// The large photos sit in a horizontal scroll-snap track, so swiping, trackpads and arrow keys work natively and
+// it works without JavaScript (thumbnails are links to each slide). The script adds Previous / Next, keeps the
+// current thumbnail marked, and makes the track bounce instead of looping when there's nothing further to go to.
+import { Image } from "astro:assets";
+import { formatTakenAt, type GalleryPhoto } from "../data/gallery";
+
+interface Props {
+  photos: GalleryPhoto[];
+  class?: string;
+}
+
+const { photos } = Astro.props;
+
+// Sizes for the srcset, never wider than the original, which is always included.
+const widthsFor = (photo: GalleryPhoto) => [
+  ...new Set([...[480, 800, 1200, 1600].filter((width) => width < photo.image.width), Math.min(photo.image.width, 1600)]),
+];
+
+const slides = photos.map((photo, index) => {
+  const time = formatTakenAt(photo.takenAt);
+  return { photo, time, id: `gallery-photo-${index + 1}`, alt: `Photo by ${photo.photographerName} at ${time}` };
+});
+---
+
+{photos.length > 0 && (
+  <section class:list={["gallery", Astro.props.class]} aria-labelledby="gallery-title" aria-roledescription="carousel">
+    <h2 id="gallery-title">Submitted Photos</h2>
+
+    <div class="gallery-track" tabindex="0" aria-label="Photos, scroll sideways">
+      {slides.map(({ photo, time, id, alt }, index) => (
+        <figure class="gallery-slide" id={id} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${photos.length}`}>
+          <Image
+            src={photo.image}
+            alt={alt}
+            widths={widthsFor(photo)}
+            sizes="(min-width: 992px) 70rem, 100vw"
+            loading={index === 0 ? "eager" : "lazy"}
+            decoding="async"
+          />
+          <figcaption>
+            Photo by {photo.photographerName} · <time datetime={photo.takenAt.toISOString()}>{time}</time>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+
+    <div class="gallery-controls" hidden>
+      <button type="button" class="gallery-previous">
+        <span aria-hidden="true">←</span> Previous
+      </button>
+      <span class="gallery-position" aria-live="polite">
+        1 of {photos.length}
+      </span>
+      <button type="button" class="gallery-next">
+        Next <span aria-hidden="true">→</span>
+      </button>
+    </div>
+
+    <ol class="gallery-thumbnails" id="gallery-thumbnails" aria-label="Thumbnails">
+      {slides.map(({ photo, id, alt }, index) => (
+        <li>
+          <a class="gallery-thumbnail" href={`#${id}`} data-index={index} aria-current={index === 0 ? "true" : undefined}>
+            <Image src={photo.image} alt={alt} widths={[120, 240]} sizes="6rem" loading="lazy" decoding="async" />
+          </a>
+        </li>
+      ))}
+    </ol>
+
+    <button type="button" class="gallery-show-all" aria-controls="gallery-thumbnails" aria-expanded="false" hidden>
+      Show all thumbnails
+    </button>
+  </section>
+)}
+
+{
+  /* Only race pages that have photos get the carousel script. */
+  photos.length > 0 && <script is:inline>
+    // A block keeps these names out of the shared global scope of inline scripts.
+    {
+      const gallery = document.querySelector(".gallery");
+      const track = gallery?.querySelector(".gallery-track");
+
+      if (gallery && track) {
+        const slides = [...track.querySelectorAll(".gallery-slide")];
+        const thumbnails = [...gallery.querySelectorAll(".gallery-thumbnail")];
+        const thumbnailList = gallery.querySelector(".gallery-thumbnails");
+        const controls = gallery.querySelector(".gallery-controls");
+        const previousButton = gallery.querySelector(".gallery-previous");
+        const nextButton = gallery.querySelector(".gallery-next");
+        const position = gallery.querySelector(".gallery-position");
+        const showAllButton = gallery.querySelector(".gallery-show-all");
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+        let currentIndex = 0;
+
+        controls.hidden = false;
+
+        // "Show all" only appears when the row of thumbnails overflows. Once expanded it stays,
+        // so it can always be collapsed again.
+        const updateShowAll = () => {
+          if (thumbnailList.classList.contains("show-all")) return;
+          showAllButton.hidden = thumbnailList.scrollWidth <= thumbnailList.clientWidth + 1;
+        };
+        new ResizeObserver(updateShowAll).observe(thumbnailList);
+
+        const scrollBehavior = () => (reducedMotion.matches ? "auto" : "smooth");
+
+        // Scrolls only the track (never the page) to a slide.
+        const goTo = (index) => {
+          track.scrollTo({ left: slides[index].offsetLeft - track.offsetLeft, behavior: scrollBehavior() });
+        };
+
+        // At either end, nudge the track and let it spring back instead of wrapping around.
+        const bounce = (direction) => {
+          if (reducedMotion.matches) return;
+          track.classList.remove("bounce-start", "bounce-end");
+          void track.offsetWidth; // restart the animation if it's already running
+          track.classList.add(direction < 0 ? "bounce-start" : "bounce-end");
+        };
+        track.addEventListener("animationend", () => track.classList.remove("bounce-start", "bounce-end"));
+
+        const step = (direction) => {
+          const target = currentIndex + direction;
+          if (target < 0 || target >= slides.length) bounce(direction);
+          else goTo(target);
+        };
+
+        const setCurrent = (index) => {
+          if (index === currentIndex) return;
+          currentIndex = index;
+          position.textContent = `${index + 1} of ${slides.length}`;
+
+          thumbnails.forEach((thumbnail, i) => {
+            if (i === index) thumbnail.setAttribute("aria-current", "true");
+            else thumbnail.removeAttribute("aria-current");
+          });
+
+          // Keep the current thumbnail in view in the scrolling row, without moving the page.
+          if (!thumbnailList.classList.contains("show-all")) {
+            const thumbnail = thumbnails[index].parentElement;
+            thumbnailList.scrollTo({
+              left: thumbnail.offsetLeft - thumbnailList.offsetLeft - (thumbnailList.clientWidth - thumbnail.clientWidth) / 2,
+              behavior: scrollBehavior(),
+            });
+          }
+        };
+
+        // Whichever slide is mostly visible is the current one, however the track was scrolled.
+        const observer = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) setCurrent(slides.indexOf(entry.target));
+            }
+          },
+          { root: track, threshold: 0.6 },
+        );
+        slides.forEach((slide) => observer.observe(slide));
+
+        previousButton.addEventListener("click", () => step(-1));
+        nextButton.addEventListener("click", () => step(1));
+
+        // The track scrolls natively with arrow keys; this adds the bounce at either end.
+        track.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowLeft" && currentIndex === 0) bounce(-1);
+          if (event.key === "ArrowRight" && currentIndex === slides.length - 1) bounce(1);
+        });
+
+        for (const thumbnail of thumbnails) {
+          thumbnail.addEventListener("click", (event) => {
+            event.preventDefault();
+            goTo(Number(thumbnail.dataset.index));
+          });
+        }
+
+        showAllButton.addEventListener("click", () => {
+          const showAll = thumbnailList.classList.toggle("show-all");
+          showAllButton.setAttribute("aria-expanded", String(showAll));
+          showAllButton.textContent = showAll ? "Show thumbnails in a row" : "Show all thumbnails";
+          updateShowAll();
+          // If collapsing hid the button (the row fits now), keep keyboard focus nearby.
+          if (showAllButton.hidden) thumbnails[currentIndex].focus();
+        });
+      }
+    }
+  </script>
+}
+
+<style>
+  @layer components {
+    .gallery {
+      margin-block: 2rem;
+
+      h2 {
+        margin-block: 0 1rem;
+        padding-inline: 0;
+        font-size: 2rem;
+        font-weight: bold;
+      }
+    }
+
+    /* The large photos: one per view, swiped or scrolled sideways and snapping to each photo.
+       overscroll-behavior keeps a swipe past the end from scrolling the page or going back in history,
+       while still letting the browser show its own overscroll bounce. */
+    .gallery-track {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 100%;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      border-radius: calc(var(--round) / 2);
+
+      &:focus-visible {
+        outline: 3px solid var(--site-text-color);
+        outline-offset: 3px;
+      }
+
+      &.bounce-start {
+        animation: gallery-bounce-start 0.4s ease-out;
+      }
+
+      &.bounce-end {
+        animation: gallery-bounce-end 0.4s ease-out;
+      }
+    }
+
+    .gallery-slide {
+      margin: 0;
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+
+      img {
+        display: block;
+        inline-size: 100%;
+        block-size: auto;
+        aspect-ratio: 4 / 3;
+        max-block-size: 75vh;
+        object-fit: contain;
+        background: color-mix(in srgb, var(--site-text-color) 8%, var(--site-background-color));
+      }
+
+      figcaption {
+        margin-block-start: 0.5rem;
+        font-size: 0.875rem;
+        color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+      }
+    }
+
+    .gallery-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-block: 0.75rem;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    .gallery-position {
+      font-size: 0.875rem;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+    }
+
+    /* Thumbnails: a scrolling row by default, every thumbnail wrapped onto lines with "Show all". */
+    .gallery-thumbnails {
+      display: flex;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0.25rem;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      list-style: none;
+
+      li {
+        flex: none;
+        margin: 0;
+      }
+
+      &.show-all {
+        flex-wrap: wrap;
+        overflow-x: visible;
+      }
+    }
+
+    .gallery-thumbnail {
+      display: block;
+      inline-size: 6rem;
+      aspect-ratio: 1;
+      overflow: hidden;
+      border-radius: calc(var(--round) / 2);
+      opacity: 0.6;
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+      transition: opacity 0.2s;
+
+      img {
+        inline-size: 100%;
+        block-size: 100%;
+        object-fit: cover;
+      }
+
+      &:hover,
+      &:focus-visible {
+        opacity: 1;
+      }
+
+      &:focus-visible {
+        outline-color: var(--site-text-color);
+      }
+
+      &[aria-current="true"] {
+        opacity: 1;
+        outline-color: var(--site-text-color);
+      }
+    }
+
+    .gallery-show-all {
+      margin-block-start: 0.75rem;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    @keyframes gallery-bounce-start {
+      0%,
+      100% {
+        translate: 0;
+      }
+      35% {
+        translate: 2.5rem;
+      }
+    }
+
+    @keyframes gallery-bounce-end {
+      0%,
+      100% {
+        translate: 0;
+      }
+      35% {
+        translate: -2.5rem;
+      }
+    }
+
+    /* On phones the photos run edge to edge, but the text and buttons keep the site's side padding. */
+    @media (max-width: 991px) {
+      .gallery-slide figcaption,
+      .gallery-controls,
+      .gallery-thumbnails,
+      .gallery-show-all {
+        margin-inline: 1rem;
+      }
+
+      .gallery-thumbnails {
+        margin-inline: 0;
+        padding-inline: 1rem;
+        scroll-padding-inline: 1rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .gallery-thumbnail {
+        transition: none;
+      }
+    }
+  }
+</style>

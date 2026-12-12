@@ -75,7 +75,17 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page. `stupor-bowl-3` is the template:
     - Race pages use [ArchiveRaceLayout](src/layouts/ArchiveRaceLayout.astro), not `Layout`, and pass their hero with `slot="hero"`. The layout:
       - reads the race number from the URL
-      - renders the hero, then `<ArchiveNavigation>`, then the page content, then `<ArchiveNavigation>` again
+      - renders the hero, then `<ArchiveNavigation>`, then the page content, then the photo gallery (if any), then `<ArchiveNavigation>` again
+    - **Photo gallery:** each race page shows the photos in `stupor-bowl-N/gallery/<photographer>/`, from every photographer together, in the order they were taken.
+      - Folder names are `firstname-lastname` or just `firstname`. Each folder may hold a `config.json` with `{ "photographerName": "…", "adjustMinutes": 0 }`. `adjustMinutes` corrects a camera clock that was set wrong. Without `config.json`, the build warns and makes the name from the folder name, so `lucas-mace` becomes "Lucas Mace". A value of the wrong type fails the build.
+      - Only camera and phone photos belong there. A file with no EXIF `DateTimeOriginal`, such as a scan or a flyer, is skipped with a warning. Photos are resized and renamed beforehand with the user's own batch tool; the site does no preprocessing.
+      - [src/data/gallery.ts](src/data/gallery.ts) reads the photos with `import.meta.glob` and their EXIF with `sharp` + `exifr` (exifr can't read WebP by itself). It uses `OffsetTimeOriginal`, or `-06:00` when that's missing, and keeps latitude and longitude for a future map. Ties are broken by photographer, then by file name.
+      - [Gallery](src/components/Gallery.astro) is a carousel: one large photo with its caption ("Photo by Name · time", the only credit), Previous / "N of M" / Next, then a scrolling row of thumbnails with a "Show all thumbnails" button that wraps them onto lines. The button only appears when the row overflows (a `ResizeObserver` rechecks on resize), and stays while expanded so it can be collapsed.
+        - The large photos are a horizontal CSS scroll-snap track, so swiping, trackpads and arrow keys scroll natively. Large images lazy load (except the first), with a `srcset` up to 1600px wide.
+        - It doesn't loop. At either end, Previous/Next and the arrow keys play a short bounce animation (skipped with `prefers-reduced-motion`). Swiping past the end relies on the browser's own overscroll bounce; `overscroll-behavior-x: contain` stops that swipe from scrolling the page or going back.
+        - Without JavaScript, the track still swipes and the thumbnails are links to `#gallery-photo-N`; the controls and "Show all" button stay hidden.
+        - Don't nest pseudo-elements like `&::-webkit-scrollbar` in its styles: Chrome then drops the whole stylesheet (the same problem `Dialog` had with `&::backdrop`).
+      - **Privacy:** the resized images Astro serves have no EXIF, but Astro also copies each imported original, GPS included, into `dist/_astro/` under a hashed name that nothing links to.
     - [ArchiveNavigation](src/components/ArchiveNavigation.astro) shows "Previous Race", the current race plus 6 around it, and "Next Race".
       - The window shifts near the first and last race, so there are always 7 numbers.
       - At the ends, Previous or Next is a link with no address and `aria-disabled="true"`, dimmed and skipped by Tab.
