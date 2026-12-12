@@ -19,32 +19,28 @@ const archiveLinks = [...racePages].reverse();
   </a>
 </div>
 
-<div role="listitem">
-  <a href="/about" class="prefetch">
-    About
-  </a>
-</div>
-
 <div role="listitem" class="archive-menu" data-variant={variant}>
   <button type="button" class="archive-menu-button" aria-expanded="false" aria-controls={archiveMenuId}>
-    Archive<span class="archive-menu-indicator" aria-hidden="true">▾</span>
+    Archive
+    <span class="archive-menu-indicator" aria-hidden="true">
+      ▾
+    </span>
   </button>
   <!-- tabindex="-1": a click on the panel's background keeps focus inside the menu (not in the Tab order). -->
   <div id={archiveMenuId} class="archive-menu-panel" tabindex="-1" hidden>
     <ul class="archive-menu-list">
       <li class="archive-menu-see-all">
-        <a href="/archive" class="prefetch">See all</a>
+        <a href="/archive" class="prefetch">
+          See all
+        </a>
       </li>
-      {
-        archiveLinks.map((link) => (
-          <li>
-            <a href={link.href}>
-              <span class="race-number">Stupor Bowl {link.number}</span>{" "}
-              <span class="race-year">{link.year}</span>
-            </a>
-          </li>
-        ))
-      }
+      {archiveLinks.map((link) => (
+        <li>
+          <a href={link.href}>
+            <span class="race-number">Stupor Bowl {link.number}</span> <span class="race-year">{link.year}</span>
+          </a>
+        </li>
+      ))}
     </ul>
   </div>
 </div>

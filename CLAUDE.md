@@ -33,12 +33,25 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 
 - [src/layouts/Layout.astro](src/layouts/Layout.astro): the site layout.
   - **Page width:** by default `<main>` is limited to `--article-inline-size` (60ch) and centred, the same as the `Article` component. That rule sits in the `layout` cascade layer.
-  - To make one element full width on a 60ch page, give it the `.full-width` class.
+  - To make one element full width, give it the `.full-width` class.
     - It works at any depth, and the rule is in the `utilities` layer, so it beats a component's own `max-inline-size`.
     - `Hero`, `TextHero`, `Article`, `Submission` and `Organizers` pass a `class` prop to their root element, so `<TextHero class="full-width">` works.
     - New components should do the same with `class:list={["their-class", Astro.props.class]}`.
     - `<html>` has `overflow-x: clip`, so `100vw` elements don't cause sideways scrolling where scrollbars take up space.
-  - Pages with full-bleed heroes or wide layouts pass `<Layout contentWidth="full">`. That's every archive page (through `ArchiveRaceLayout` and on `archive/index.astro`) and the registration page.
+  - `<Layout contentWidth="...">` picks the page width from a `:root` token:
+
+    | `contentWidth` | Token | Used by |
+    | --- | --- | --- |
+    | `"article"` (default) | `--article-inline-size` (60ch) | articles, homepage, admin, most pages |
+    | `"feature"` | `--feature-page-inline-size` (80ch) | `registration/stupor-bowl-28.astro`, `archive/index.astro` |
+    | `"archive"` | `--archive-page-inline-size` (60ch) | every race page, through `ArchiveRaceLayout` |
+
+    Change a token to resize every page of that kind. Layout sets `--page-inline-size` on `<main>` from it.
+  - Two components break out of the page width on their own:
+    - `Hero` always adds `full-width` to its root, so heroes span the viewport on every page.
+    - `ArchiveNavigation` wraps its `<nav>` in a `.full-width` band. The `<nav>` inside keeps `--site-max-inline-size`, so Previous and Next line up with the header.
+    - `TextHero` does not; it stays at the page width unless given `class="full-width"`.
+  - `<Layout contentWidth="full">` still lifts the limit for a whole page, but no page uses it now.
   - `<head>` contains inline scripts that define the **page-wide globals** `api(path, method = "GET", body)`, `validateToken()` and `checkPermissions()`.
     - `api()` sends `Authorization: Bearer <localStorage.token>` on every request and returns the parsed JSON.
     - On load, the layout checks the token. If it's valid, it sets `data-user-logged-in`, `data-is-admin` or `data-is-organizer` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.

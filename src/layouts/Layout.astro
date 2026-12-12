@@ -3,10 +3,13 @@ import SiteNavigation from "../components/SiteNavigation.astro";
 
 interface Props {
   /**
-   * "article" (default): <main> is limited to --article-inline-size (60ch) and centred.
-   * "full": no limit, for pages with full-bleed heroes or wide layouts (archive pages, registration).
+   * Sets the max-inline-size of <main>, which is centred:
+   * "article" (default): --article-inline-size. Articles, news, admin and most pages.
+   * "feature": --feature-page-inline-size. Wider pages with grids or forms (registration, archive overview).
+   * "archive": --archive-page-inline-size. Race pages, through ArchiveRaceLayout.
+   * "full": no limit. No page uses it now; for single elements, use the .full-width class instead.
    */
-  contentWidth?: "article" | "full";
+  contentWidth?: "article" | "feature" | "archive" | "full";
 }
 
 const { contentWidth = "article" } = Astro.props;
@@ -133,7 +136,9 @@ const { contentWidth = "article" } = Astro.props;
     --card-background-color: var(--site-background-color);
 
     --site-max-inline-size: 1200px;
-    --article-inline-size: 60ch;
+    --article-inline-size: 70ch;
+    --feature-page-inline-size: 60rem;
+    --archive-page-inline-size: 60rem;
     --standard-spacing: 6rem;
     --round: 0.5rem;
     --min-button-size: 30px;
@@ -354,11 +359,24 @@ const { contentWidth = "article" } = Astro.props;
   }
 
   @layer layout {
-    /* Default page width: the same limit as the Article component. Pages opt out with <Layout contentWidth="full">. */
-    main[data-content-width="article"] {
+    /* Page width, picked with <Layout contentWidth="...">. Use .full-width to widen one element;
+       contentWidth="full" lifts the limit for a whole page (no page uses it now). */
+    main:not([data-content-width="full"]) {
       inline-size: 100%;
-      max-inline-size: var(--article-inline-size);
+      max-inline-size: var(--page-inline-size);
       margin-inline: auto;
+    }
+
+    main[data-content-width="article"] {
+      --page-inline-size: var(--article-inline-size);
+    }
+
+    main[data-content-width="feature"] {
+      --page-inline-size: var(--feature-page-inline-size);
+    }
+
+    main[data-content-width="archive"] {
+      --page-inline-size: var(--archive-page-inline-size);
     }
   }
 
@@ -643,10 +661,10 @@ const { contentWidth = "article" } = Astro.props;
   }
 
   @layer utilities {
-    /* Lets one element break out of the 60ch page width to span the whole viewport.
+    /* Lets one element break out of the page width to span the whole viewport.
        Works at any depth inside a centred column. In utilities so it beats a component's own max-inline-size.
-       On contentWidth="full" pages everything is already full width, so it does nothing there. */
-    main[data-content-width="article"] .full-width {
+       Hero always has it; ArchiveNavigation wraps itself in a full-width band. Does nothing on contentWidth="full" pages. */
+    main:not([data-content-width="full"]) .full-width {
       max-inline-size: none;
       margin-inline: calc(50% - 50vw);
     }

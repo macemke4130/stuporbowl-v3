@@ -6,7 +6,7 @@ import Dialog from "../../components/Dialog.astro";
 import billy from "../../../public/images/lake-billy-16-9-d.webp";
 ---
 
-<Layout contentWidth="full">
+<Layout contentWidth="feature">
   <Hero background={billy}>
     <h1>Register for Stupor Bowl 28</h1>
   </Hero>
@@ -20,8 +20,8 @@ import billy from "../../../public/images/lake-billy-16-9-d.webp";
     <div id="text-container">
       <div id="text-wrapper">
         <p>
-          Please make sure you understand Stupor Bowl's <a href="/code-of-conduct.html">code of conduct</a> before registering. We have a zero tolerance policy for
-          assholes.
+          Please make sure you understand Stupor Bowl's <a href="/articles/code-of-conduct.html">code of conduct</a> before registering. We have a zero
+          tolerance policy for assholes.
         </p>
         <p>Race fee is $25. We prefer Venmo but also accept cash on race day. You'll get Venmo information after filling out this form. Race fee includes:</p>
         <ul>
@@ -55,8 +55,16 @@ import billy from "../../../public/images/lake-billy-16-9-d.webp";
         <fieldset>
           <legend>Twin Cities Local?</legend>
           <div class="radio-group">
-            <label> <span>Yes</span><input type="radio" name="twin_cities_local" value="true" class="" required /> </label>
-            <label> <span>No</span><input type="radio" name="twin_cities_local" value="false" class="" /> </label>
+            <label>
+              {" "}
+              <span>Yes</span>
+              <input type="radio" name="twin_cities_local" value="true" class="" required />{" "}
+            </label>
+            <label>
+              {" "}
+              <span>No</span>
+              <input type="radio" name="twin_cities_local" value="false" class="" />{" "}
+            </label>
           </div>
           <label id="origin-city-container" class="display-none">
             <span>What city are you from?</span>
@@ -98,14 +106,19 @@ import billy from "../../../public/images/lake-billy-16-9-d.webp";
             </label>
           </div>
           <div class="field-learn-more-container">
-            <button id="type-explainer-button" type="button" class="learn-more">Learn more <span class="sr-only">about race types</span></button>
+            <button id="type-explainer-button" type="button" class="learn-more">
+              Learn more <span class="sr-only">about race types</span>
+            </button>
           </div>
         </fieldset>
         <fieldset>
           <legend>Gender Category</legend>
           <div class="radio-group">
             <label>
-              <span>Trans and <br />Gender Non Conforming</span>
+              <span>
+                Trans and <br />
+                Gender Non Conforming
+              </span>
               <input type="radio" name="gender_category" value="trans" />
             </label>
             <label>
@@ -157,10 +170,14 @@ import billy from "../../../public/images/lake-billy-16-9-d.webp";
           </div>
         </fieldset>
         <label>
-          <span>I have read and agree to the terms laid out in the <a href="/articles/waiver">waiver.</a></span>
+          <span>
+            I have read and agree to the terms laid out in the <a href="/articles/waiver">waiver.</a>
+          </span>
           <input id="waiver-consent" name="racer_has_signed_waiver" type="checkbox" required />
         </label>
-        <button id="registration-submit" type="submit">Register</button>
+        <button id="registration-submit" type="submit">
+          Register
+        </button>
       </form>
     </div>
   </div>

@@ -25,52 +25,55 @@ const windowStart = Math.max(0, Math.min(currentIndex - 3, racePages.length - wi
 const raceWindow = racePages.slice(windowStart, windowStart + windowSize);
 ---
 
-<nav class="archive-navigation" aria-label="Archive">
-  <div class="archive-navigation-previous">
-    {previousRace ? (
-      <a href={previousRace.href} class="archive-navigation-step">
-        <span aria-hidden="true">‹</span> Previous Race
-      </a>
-    ) : (
-      <a role="link" aria-disabled="true" class="archive-navigation-step">
-        <span aria-hidden="true">‹</span> Previous Race
-      </a>
-    )}
-  </div>
-
-  <ol class="archive-navigation-races">
-    {raceWindow.map((race) =>
-      race.number === raceNumber ? (
-        <li>
-          {/* Screen readers ignore aria-current on a plain span, so the hidden text says it too. */}
-          <span class="archive-navigation-current" aria-current="page">
-            <span class="sr-only">Stupor Bowl </span>
-            {race.number}
-            <span class="sr-only">, current race</span>
-          </span>
-        </li>
+<!-- Full-width band; the nav inside keeps its own max-inline-size so Previous/Next line up with the site header. -->
+<div class="archive-navigation-band full-width">
+  <nav class="archive-navigation" aria-label="Archive">
+    <div class="archive-navigation-previous">
+      {previousRace ? (
+        <a href={previousRace.href} class="archive-navigation-step">
+          <span aria-hidden="true">‹</span> Previous Race
+        </a>
       ) : (
-        <li>
-          <a href={race.href} aria-label={`Stupor Bowl ${race.number}`}>
-            {race.number}
-          </a>
-        </li>
-      ),
-    )}
-  </ol>
+        <a role="link" aria-disabled="true" class="archive-navigation-step">
+          <span aria-hidden="true">‹</span> Previous Race
+        </a>
+      )}
+    </div>
 
-  <div class="archive-navigation-next">
-    {nextRace ? (
-      <a href={nextRace.href} class="archive-navigation-step">
-        Next Race <span aria-hidden="true">›</span>
-      </a>
-    ) : (
-      <a role="link" aria-disabled="true" class="archive-navigation-step">
-        Next Race <span aria-hidden="true">›</span>
-      </a>
-    )}
-  </div>
-</nav>
+    <ol class="archive-navigation-races">
+      {raceWindow.map((race) =>
+        race.number === raceNumber ? (
+          <li>
+            {/* Screen readers ignore aria-current on a plain span, so the hidden text says it too. */}
+            <span class="archive-navigation-current" aria-current="page">
+              <span class="sr-only">Stupor Bowl </span>
+              {race.number}
+              <span class="sr-only">, current race</span>
+            </span>
+          </li>
+        ) : (
+          <li>
+            <a href={race.href} aria-label={`Stupor Bowl ${race.number}`}>
+              {race.number}
+            </a>
+          </li>
+        ),
+      )}
+    </ol>
+
+    <div class="archive-navigation-next">
+      {nextRace ? (
+        <a href={nextRace.href} class="archive-navigation-step">
+          Next Race <span aria-hidden="true">›</span>
+        </a>
+      ) : (
+        <a role="link" aria-disabled="true" class="archive-navigation-step">
+          Next Race <span aria-hidden="true">›</span>
+        </a>
+      )}
+    </div>
+  </nav>
+</div>
 
 <style>
   @layer components {

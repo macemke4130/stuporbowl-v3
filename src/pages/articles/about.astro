@@ -1,0 +1,35 @@
+---
+import Submission from "../../components/Submission.astro";
+import TextHero from "../../components/TextHero.astro";
+import Layout from "../../layouts/Layout.astro";
+---
+
+<Layout>
+  <TextHero>
+    <h1>About Stupor Bowl</h1>
+  </TextHero>
+  <p>
+    Stupor Bowl is the longest running alley cat race in North America. Started in 1998, it is held annually in Minneapolis, Minnesota the day before the Super
+    Bowl.
+  </p>
+  <p>The format of the race can vary by year depending on who the organizers are, but generally consists of two race tiers: Stupor or Speed.</p>
+  <dl>
+    <dt>Stupor</dt>
+    <dd>Racers must go to each checkpoint and finish a drink in order to get their manifest stamped by a volunteer.</dd>
+    <dt>Speed</dt>
+    <dd>This tier usually consists of all of the checkpoints in the Stupor tier, with some additional stops. No drinking is required.</dd>
+  </dl>
+  <Submission thing="article" />
+</Layout>
+<style>
+  dl {
+    dt {
+      font-weight: bold;
+    }
+
+    dd {
+      margin-inline: 0;
+      margin-block-end: 1rem;
+    }
+  }
+</style>
