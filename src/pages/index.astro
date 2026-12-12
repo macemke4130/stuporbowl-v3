@@ -19,40 +19,79 @@ import TextHero from "../components/TextHero.astro";
 </Layout>
 
 <style is:inline>
-  #posts-container {
-    article {
+  @layer components {
+    /* Posts are built by the script below, so these rules live in this inline (unscoped) block. */
+    #posts-container {
+      display: grid;
+      gap: 1.5rem;
+      margin-block-start: 1rem;
       padding-inline: 0.5rem;
-      margin-block-end: 2rem;
 
-      h2 {
-        font-size: 1.25rem;
+      article {
+        padding: 1.25rem 1.5rem;
+        border: 1px solid #eee3;
+        border-radius: var(--round);
+        background: color-mix(in srgb, var(--site-text-color) 4%, var(--site-background-color));
+        box-shadow: 0 0.25rem 1rem #0006;
+
+        /* The card has its own padding, so drop the global mobile padding-inline on headings and paragraphs. */
+        h2,
+        p {
+          padding-inline: 0;
+        }
+
+        h2 {
+          margin-block: 0 0.25rem;
+          text-align: start;
+          font-size: 1.5rem;
+          font-weight: bold;
+        }
+
+        /* Author and date share one muted line: "Posted by Name · Date". */
+        address,
+        time {
+          display: inline;
+          font-size: 0.875rem;
+          font-style: normal;
+          color: color-mix(in srgb, var(--site-text-color) 65%, transparent);
+        }
+
+        time::before {
+          content: "· ";
+        }
+
+        .post-content {
+          margin-block-start: 1rem;
+          padding-block-start: 1rem;
+          border-block-start: 1px solid #eee2;
+        }
       }
     }
-  }
 
-  .text-hero {
-    time {
-      font-size: clamp(1.25rem, 6vw, 2.5rem);
+    .text-hero {
+      time {
+        font-size: clamp(1.25rem, 6vw, 2.5rem);
+      }
+
+      .location {
+        font-size: clamp(1.25rem, 4vw, 2.25rem);
+      }
     }
 
-    .location {
-      font-size: clamp(1.25rem, 4vw, 2.25rem);
+    .h1 {
+      font-size: clamp(1rem, 12vw, 4rem);
+      font-weight: bold;
+
+      h1 {
+        font-size: inherit;
+        display: inline-block;
+      }
     }
-  }
 
-  .h1 {
-    font-size: clamp(1rem, 12vw, 4rem);
-    font-weight: bold;
-
-    h1 {
-      font-size: inherit;
-      display: inline-block;
+    h2 {
+      font-size: 2rem;
+      font-weight: normal;
     }
-  }
-
-  h2 {
-    font-size: 2rem;
-    font-weight: normal;
   }
 </style>
 
@@ -68,15 +107,25 @@ import TextHero from "../components/TextHero.astro";
 
     for (const post of posts) {
       const articleElement = document.createElement("article");
-      articleElement.innerHTML = `
-        <h2>${post.title}</h2>
-        <address>Posted by ${post.display_name}</address>
-        <time>${post.datePosted}</time>
-        <div class="post-content">
-          ${post.content}
-        </div>
-      `;
 
+      // Title, author and date are plain text, so they go in with textContent.
+      const titleElement = document.createElement("h2");
+      titleElement.textContent = post.title;
+
+      const authorElement = document.createElement("address");
+      authorElement.textContent = `Posted by ${post.display_name}`;
+
+      const timeElement = document.createElement("time");
+      timeElement.dateTime = post.date_created;
+      timeElement.textContent = post.datePosted;
+
+      // The content is HTML that the API has already sanitized (postContent.js), so innerHTML is safe here.
+      const contentElement = document.createElement("div");
+      contentElement.className = "post-content";
+      contentElement.innerHTML = post.content;
+
+      // The space keeps "Posted by Name" and the date apart.
+      articleElement.append(titleElement, authorElement, " ", timeElement, contentElement);
       postsContainer.appendChild(articleElement);
     }
   };

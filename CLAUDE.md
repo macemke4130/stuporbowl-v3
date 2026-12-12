@@ -119,7 +119,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 
 - [server.js](server.js): app setup, the CORS list and these routes:
   - `GET /api/health`
-  - `GET /api/posts` and `GET /api/post/:id`
+  - `GET /api/posts` and `GET /api/post/:id`. Both run `content` through `sanitizePostContent()` before sending it.
   - `POST /api/registrations/2027`: public. It only accepts the columns in `registrationFields`, with string or boolean values, and returns 400 for anything else. In a transaction, it increments `racer_counters` and inserts into `registrations`. To add a form field, add the column to `registrationFields` too.
   - `POST /api/images/photo-data`: takes `{ filenames: [] }` and returns EXIF and GPS rows from `images.db` (SQLite through better-sqlite3, read-only). No page calls it yet.
   - `GET /rss.xml`: merges MySQL posts with `dist/static-posts.json`.
@@ -127,9 +127,14 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - In production, it also serves `express.static("dist")`. Anything else gets `dist/404.html` with status 404; this handler must stay last. There is no single-page-app fallback, because every page is its own HTML file.
 - [auth.js](auth.js): an Express router mounted at the top level.
   - Routes: `/api/admin/login-attempt`, `new-user`, `new-post`, `edit-post` and `validate-jwt`.
+  - `new-post` and `edit-post` require `title` and `content` to be strings (otherwise `status: 400` in the body), store the title as given and store the content through `sanitizePostContent()`.
   - `verifyToken()` returns the verified JWT payload or `null`. It accepts HS256 only.
   - `validateRequest(authorizationHeader, actions)` checks the permission bits in that verified payload.
   - JWTs are signed with `JWT_SECRET` and expire after 365 days.
+- [postContent.js](postContent.js): `sanitizePostContent(content)`, the one place that decides what HTML a post body may contain.
+  - It uses `sanitize-html` with an allowlist: `p, br, h2, h3, strong, em, ul, ol, li, blockquote, a`. Links keep only `href` (`http`, `https` or `mailto`) and always get `rel="noopener noreferrer"`. `b` and `i` become `strong` and `em`.
+  - Content with no formatting tags is treated as plain text: it is escaped, blank lines become `<p>`s and single line breaks become `<br>`s. Old posts, and anything typed in the admin textarea, go through this path.
+  - It runs on save and again on read. The planned rich text editor must not offer formatting outside this allowlist, or it will be stripped.
 - [dbConnect.js](dbConnect.js): the mysql2 pool.
   - `query(sql, values)` is a promise wrapper. It logs every formatted statement.
   - `transaction(cb)` runs the queries in `cb` on one connection and rolls back if any of them fail.
@@ -154,7 +159,8 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 
 ## Known issues / gotchas
 
-- **XSS:** `index.astro` (the public homepage) and `admin/edit-posts.astro` render post fields with `innerHTML`. Use `textContent` or `createElement`.
+- **Rendering posts:** titles, author names and dates are plain text; set them with `textContent`. Only `post.content`, which the API has sanitized, may go in with `innerHTML` (as in `index.astro`). Never put any other API field in `innerHTML`.
+- **The admin textarea shows HTML:** posts are stored as sanitized HTML, so `admin/edit-post` loads markup like `<p>four</p>` into its plain `<textarea>`. That's expected until the rich text editor replaces it.
 - **The client sets the author:** `new-post` takes `posted_by` from the request body, which comes from `localStorage.id`. The JWT payload doesn't include the user's id yet; add it there and read it on the server.
 - **Undefined functions:** `showMessage` (in `edit-post.astro`), `showLoginFailure` (in `login.astro`) and `showPostFailure` (in `new-post.astro`) are called but never defined.
 - **Missing pages and routes:**

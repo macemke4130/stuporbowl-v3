@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 
 import { query, apiRoute, prepData } from "./dbConnect.js";
+import { sanitizePostContent } from "./postContent.js";
 
 import config from "./config/index.js";
 const privateKey = config.keys.jwt;
@@ -12,6 +13,12 @@ const saltRounds = 10;
 const unauthorizedResponse = {
   message: "Unauthorized",
   status: 401,
+  data: null,
+};
+
+const invalidPostResponse = {
+  message: "Title and content must be text.",
+  status: 400,
   data: null,
 };
 
@@ -152,9 +159,15 @@ router.post(`${apiRoute}/admin/edit-post`, async (req, res) => {
   }
 
   try {
-    const { postId, title, content } = req.body;
+    const { postId, title, content } = req.body ?? {};
 
-    const sql = await query(`UPDATE posts SET title = ?, content = ? WHERE id = ?`, [title, content, postId]);
+    if (typeof title !== "string" || typeof content !== "string") {
+      res.json(invalidPostResponse);
+      return;
+    }
+
+    // The title is stored as plain text; the content is stored as sanitized HTML.
+    const sql = await query(`UPDATE posts SET title = ?, content = ? WHERE id = ?`, [title, sanitizePostContent(content), postId]);
 
     res.json(sql);
   } catch (error) {
@@ -180,7 +193,13 @@ router.post(`${apiRoute}/admin/new-post`, async (req, res) => {
     // Column names are fixed here, never taken from the request body.
     const { title, content, posted_by } = req.body ?? {};
 
-    const sql = await query(`INSERT INTO posts (title, content, posted_by) VALUES (?, ?, ?)`, [title, content, posted_by]);
+    if (typeof title !== "string" || typeof content !== "string") {
+      res.json(invalidPostResponse);
+      return;
+    }
+
+    // The title is stored as plain text; the content is stored as sanitized HTML.
+    const sql = await query(`INSERT INTO posts (title, content, posted_by) VALUES (?, ?, ?)`, [title, sanitizePostContent(content), posted_by]);
 
     res.json(sql);
   } catch (error) {

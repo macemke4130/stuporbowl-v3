@@ -20,20 +20,31 @@ import Layout from "../../layouts/Layout.astro";
 
     for (const post of posts) {
       const articleElement = document.createElement("article");
-      articleElement.innerHTML = `
-        <h2>${post.title}</h2>
-        <div class="controls">
-            <a id="edit-post-button" href="/admin/edit-post?id=${post.id}">Edit</a>
-            <button id="delete-post-button" data-post-id="${post.id}">Delete</button>
-        </div>
-      `;
 
+      const titleElement = document.createElement("h2");
+      titleElement.textContent = post.title;
+
+      const controlsElement = document.createElement("div");
+      controlsElement.className = "controls";
+
+      const editLink = document.createElement("a");
+      editLink.className = "edit-post-button";
+      editLink.href = `/admin/edit-post?id=${encodeURIComponent(post.id)}`;
+      editLink.textContent = "Edit";
+
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "delete-post-button";
+      deleteButton.dataset.postId = post.id;
+      deleteButton.textContent = "Delete";
+
+      controlsElement.append(editLink, deleteButton);
+      articleElement.append(titleElement, controlsElement);
       postsContainer.appendChild(articleElement);
     }
   };
 
   (async () => {
     const allPosts = await getPosts();
-    buildPosts(allPosts);
+    buildPosts(allPosts.data ?? []);
   })();
 </script>

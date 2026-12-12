@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import Database from "better-sqlite3";
 import { query, prepData, transaction } from "./dbConnect.js";
 import auth from "./auth.js";
+import { sanitizePostContent } from "./postContent.js";
 
 const PORT = process.env.PORT || 3001;
 const __filename = fileURLToPath(import.meta.url);
@@ -81,6 +82,8 @@ app.get("/api/posts", async (req, res) => {
     const postsWithFormattedDates = sql.map((post) => {
       return {
         ...post,
+        // Sanitized again on the way out, so rows saved before sanitizing existed (or edited in MySQL) are safe too.
+        content: sanitizePostContent(post.content),
         datePosted: humanReadableDate(post.date_created),
       };
     });
@@ -100,7 +103,7 @@ app.get("/api/posts", async (req, res) => {
   }
 });
 
-// I don't think this is used yet.
+// Used by admin/edit-post to load the post being edited.
 app.get("/api/post/:id", async (req, res) => {
   const postId = req.params.id;
 
@@ -109,10 +112,12 @@ app.get("/api/post/:id", async (req, res) => {
     postId,
   );
 
+  const post = sql[0] ? { ...sql[0], content: sanitizePostContent(sql[0].content) } : sql[0];
+
   res.json({
     status: 200,
     message: `Post with id ${postId}.`,
-    data: sql[0],
+    data: post,
   });
 });
 
