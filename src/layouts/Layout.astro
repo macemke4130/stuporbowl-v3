@@ -717,6 +717,15 @@ const { contentWidth = "article" } = Astro.props;
       margin-inline: calc(50% - 50vw);
     }
 
+    /* For a label whose input is visually hidden (a styled toggle, a segmented switch): the input's own focus ring
+       can't be seen, so the label shows the site's focus style instead. Opt in with class="focus-label". */
+    .focus-label:has(:focus-visible) {
+      position: relative;
+      z-index: 1;
+      outline: 5px dotted var(--site-accent-color);
+      outline-offset: 1px;
+    }
+
     .flex {
       display: flex;
     }

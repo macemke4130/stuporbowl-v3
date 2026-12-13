@@ -47,9 +47,7 @@ const parseWeatherRow = (row: string) => {
   const columns = row.trim().split(/\s+/);
 
   if (columns.length < 18 || columns.length > 19) {
-    throw new Error(
-      `Stupor Bowl ${raceNumber}: the weather line should have 18 or 19 columns (the F6 row), but has ${columns.length}: "${row}"`,
-    );
+    throw new Error(`Stupor Bowl ${raceNumber}: the weather line should have 18 or 19 columns (the F6 row), but has ${columns.length}: "${row}"`);
   }
 
   const read = (index: number, name: string): Reading => {
@@ -103,9 +101,7 @@ interface Value {
 const same = (text: string): Value => ({ imperial: text, metric: text });
 
 const temperature = (fahrenheit: Reading): Value =>
-  typeof fahrenheit === "number"
-    ? { imperial: `${fahrenheit}°F`, metric: `${Math.round(((fahrenheit - 32) * 5) / 9)}°C` }
-    : same(notRecorded);
+  typeof fahrenheit === "number" ? { imperial: `${fahrenheit}°F`, metric: `${Math.round(((fahrenheit - 32) * 5) / 9)}°C` } : same(notRecorded);
 
 // Precipitation is in hundredths of an inch, so millimetres with one decimal.
 const precipitation = (inches: Reading): Value => {
@@ -121,13 +117,11 @@ const snow = (inches: Reading, decimals: number): Value => {
   return { imperial: `${inches.toFixed(decimals)} in`, metric: `${(inches * 2.54).toFixed(1)} cm` };
 };
 
-const speed = (mph: Reading): Value =>
-  typeof mph === "number" ? { imperial: `${mph} mph`, metric: `${Math.round(mph * 1.609344)} km/h` } : same(notRecorded);
+const speed = (mph: Reading): Value => (typeof mph === "number" ? { imperial: `${mph} mph`, metric: `${Math.round(mph * 1.609344)} km/h` } : same(notRecorded));
 
 // The eight compass points; each covers 45°, centred on its direction.
 const compassPoints = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
-const compassName = (degrees: Reading): string =>
-  typeof degrees === "number" ? compassPoints[Math.round((degrees % 360) / 45) % 8] : notRecorded;
+const compassName = (degrees: Reading): string => (typeof degrees === "number" ? compassPoints[Math.round((degrees % 360) / 45) % 8] : notRecorded);
 
 // The National Weather Service's sky condition names, by fraction of the sky covered by cloud.
 const skyName = (percent: number): string => {
@@ -186,11 +180,11 @@ const year = race ? raceYear(race) : undefined;
 
       <fieldset class="weather-units" hidden>
         <legend class="sr-only">Units</legend>
-        <label>
+        <label class="focus-label">
           <input type="radio" name="weather-units" value="imperial" checked />
           Imperial
         </label>
-        <label>
+        <label class="focus-label">
           <input type="radio" name="weather-units" value="metric" />
           Metric
         </label>
@@ -221,32 +215,30 @@ const year = race ? raceYear(race) : undefined;
 
 {
   /* Only races with weather get the units script. The choice is remembered across race pages. */
-  weather && (
-    <script is:inline>
-      // A block keeps these names out of the shared global scope of inline scripts.
-      {
-        const unitsSwitch = document.querySelector(".weather-units");
+  weather && <script is:inline>
+    // A block keeps these names out of the shared global scope of inline scripts.
+    {
+      const unitsSwitch = document.querySelector(".weather-units");
 
-        if (unitsSwitch) {
-          const storageKey = "stuporbowl-weather-units";
-          const values = document.querySelectorAll(".weather [data-imperial]");
+      if (unitsSwitch) {
+        const storageKey = "stuporbowl-weather-units";
+        const values = document.querySelectorAll(".weather [data-imperial]");
 
-          const showUnits = (units) => {
-            for (const value of values) value.textContent = value.dataset[units];
-            unitsSwitch.querySelector(`input[value="${units}"]`).checked = true;
-          };
+        const showUnits = (units) => {
+          for (const value of values) value.textContent = value.dataset[units];
+          unitsSwitch.querySelector(`input[value="${units}"]`).checked = true;
+        };
 
-          unitsSwitch.hidden = false;
-          if (localStorage.getItem(storageKey) === "metric") showUnits("metric");
+        unitsSwitch.hidden = false;
+        if (localStorage.getItem(storageKey) === "metric") showUnits("metric");
 
-          unitsSwitch.addEventListener("change", (event) => {
-            showUnits(event.target.value);
-            localStorage.setItem(storageKey, event.target.value);
-          });
-        }
+        unitsSwitch.addEventListener("change", (event) => {
+          showUnits(event.target.value);
+          localStorage.setItem(storageKey, event.target.value);
+        });
       }
-    </script>
-  )
+    }
+  </script>
 }
 
 <style>
@@ -278,7 +270,6 @@ const year = race ? raceYear(race) : undefined;
       padding: 0;
       border: 1px solid color-mix(in srgb, var(--site-text-color) 40%, transparent);
       border-radius: 999px;
-      overflow: hidden;
 
       &[hidden] {
         display: none;
@@ -290,21 +281,37 @@ const year = race ? raceYear(race) : undefined;
         font-size: 0.875rem;
         cursor: pointer;
 
+        /* The ends follow the pill's curve, so nothing needs clipping (which would cut off the focus ring). */
+        &:first-of-type {
+          border-start-start-radius: 999px;
+          border-end-start-radius: 999px;
+        }
+
+        &:last-of-type {
+          border-start-end-radius: 999px;
+          border-end-end-radius: 999px;
+        }
+
         &:has(:checked) {
           background: var(--site-text-color);
           color: var(--site-background-color);
         }
 
-        &:has(:focus-visible) {
-          outline: 3px solid var(--site-text-color);
-          outline-offset: -5px;
-        }
       }
 
+      /* The real radio button, invisible, covering exactly its label. If it stuck out (the global input
+         styles make it 37px tall), focusing it would scroll the switch's contents out of place. */
       input {
         position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
         opacity: 0;
-        pointer-events: none;
+        appearance: none;
+        cursor: pointer;
       }
     }
 

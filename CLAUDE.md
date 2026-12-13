@@ -136,6 +136,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - Wrap the rules in each page or component `<style>` block in `@layer components { … }`, as in `registration/stupor-bowl-28.astro`.
   - `Layout.astro` sets the layer order in a `<style is:inline>` at the top of `<head>`, before any bundled CSS. Astro outputs CSS in import order, so without that tag, a page that imports a component before `Layout` would make `components` the lowest-priority layer. Keep the tag first in `<head>`. With it in place, `components` rules beat `reset` and `defaults` and lose to `utilities` and `overrides`.
   - Rules outside any layer beat every layered rule, so don't leave new rules unlayered. One unlayered global rule already exists: `button.link` in `Layout.astro`.
+  - **Focus styles:** every element gets the site's focus ring (`*:focus-visible`: 5px dotted accent). When a label wraps an input that is visually hidden, such as a segmented switch or a styled toggle, give the label `class="focus-label"` (in the `utilities` layer) so the label shows that ring instead. Make the hidden input cover exactly its label (`position: absolute; inset: 0`), and don't clip the group with `overflow`, or the ring gets cut off. `WeatherConditions`' Imperial / Metric switch is the example.
   - **Only ever use logical CSS properties:**
 
     | Use | Not |
