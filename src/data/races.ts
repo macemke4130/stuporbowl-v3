@@ -6,6 +6,11 @@ export interface Race {
   /** Display date, e.g. "January 24, 1998". The year is read from its last four digits. */
   date: string;
   title?: string;
+  /**
+   * Race-day weather: the day's row from the National Weather Service F6 climate summary (Twin Cities MN), pasted
+   * as is, e.g. "7 25 12 19 1 46 0 0.00 0.0 1 11.1 21 130 M M 6 28 140". WeatherConditions.astro explains each column.
+   */
+  weather?: string;
 }
 
 export const races: Race[] = [
@@ -35,7 +40,7 @@ export const races: Race[] = [
   { number: 24, date: "February 11, 2023", title: "Stupor Bowl Lite" },
   { number: 25, date: "February 10, 2024" },
   { number: 26, date: "February 8, 2025" },
-  { number: 27, date: "February 7, 2026" },
+  { number: 27, date: "February 7, 2026", weather: "7 25 12 19 1 46 0 0.00 0.0 1 11.1 21 130 M M 6 28 140" },
 ];
 
 export const raceYear = (race: Race): number => {

@@ -1,10 +1,11 @@
 ---
 // Layout for race pages at src/pages/archive/stupor-bowl-<number>/index.astro.
-// Order: the hero (passed with slot="hero"), the archive navigation, the page content, the photo gallery (if the race has
-// a gallery/ folder), the archive navigation again.
+// Order: the hero (passed with slot="hero"), the archive navigation, the race-day weather (if races.ts has it), the photo
+// gallery (if the race has a gallery/ folder), the page content, the archive navigation again.
 import Layout from "./Layout.astro";
 import ArchiveNavigation from "../components/ArchiveNavigation.astro";
 import Gallery from "../components/Gallery.astro";
+import WeatherConditions from "../components/WeatherConditions.astro";
 import { getGalleryPhotos } from "../data/gallery";
 
 const match = Astro.url.pathname.match(/\/archive\/stupor-bowl-(\d+)\/?$/);
@@ -20,6 +21,7 @@ const galleryPhotos = await getGalleryPhotos(raceNumber);
 <Layout contentWidth="archive">
   <slot name="hero" />
   <ArchiveNavigation raceNumber={raceNumber} />
+  <WeatherConditions raceNumber={raceNumber} />
   <Gallery photos={galleryPhotos} />
   <slot />
   <ArchiveNavigation raceNumber={raceNumber} />

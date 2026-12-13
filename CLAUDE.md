@@ -75,7 +75,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page. `stupor-bowl-3` is the template:
     - Race pages use [ArchiveRaceLayout](src/layouts/ArchiveRaceLayout.astro), not `Layout`, and pass their hero with `slot="hero"`. The layout:
       - reads the race number from the URL
-      - renders the hero, then `<ArchiveNavigation>`, then the page content, then the photo gallery (if any), then `<ArchiveNavigation>` again
+      - renders the hero, then `<ArchiveNavigation>`, then the race-day weather (if any), then the photo gallery (if any), then the page content, then `<ArchiveNavigation>` again
     - **Photo gallery:** each race page shows the photos in `stupor-bowl-N/gallery/<photographer>/`, from every photographer together, in the order they were taken.
       - Folder names are `firstname-lastname` or just `firstname`. Each folder may hold a `config.json` with `{ "photographerName": "…", "adjustMinutes": 0 }`. `adjustMinutes` corrects a camera clock that was set wrong. Without `config.json`, the build warns and makes the name from the folder name, so `lucas-mace` becomes "Lucas Mace". A value of the wrong type fails the build.
       - Only camera and phone photos belong there. A file with no EXIF `DateTimeOriginal`, such as a scan or a flyer, is skipped with a warning. Photos are resized and renamed beforehand with the user's own batch tool; the site does no preprocessing.
@@ -96,6 +96,10 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - The `id` is what gives the page its date in the RSS feed. Keep it on new race pages.
     - Pages with missing content end with `<Submission>`, placed after the hero.
     - Every race's number, date and optional title live in [src/data/races.ts](src/data/races.ts). The overview page (`archive/index.astro`) lists all of them, and keeps its card images in a map keyed by race number.
+    - **Race-day weather:** a race in `races.ts` can have `weather`, the day's row from the National Weather Service F6 climate summary (Twin Cities MN), pasted as is, e.g. `"7 25 12 19 1 46 0 0.00 0.0 1 11.1 21 130 M M 6 28 140"`.
+      - [WeatherConditions](src/components/WeatherConditions.astro) parses it in its frontmatter (the comments there list every column) and shows a grid of tiles: high, low and average temperature, precipitation, new snowfall, snow depth, average and maximum wind (with the peak gust), wind direction as a compass name, sky (an NWS name such as "Mostly Cloudy" plus % cloud cover) and, only when recorded, % of possible sunshine. `M` shows as "Not recorded", `T` as "Trace".
+      - The build fails if the row doesn't have 18 or 19 columns, a value isn't a number, `M` or `T`, or its day of the month doesn't match the race date.
+      - An Imperial / Metric switch swaps each value from its `data-imperial` / `data-metric` attributes. The choice is kept in `localStorage` (`stuporbowl-weather-units`). Without JavaScript the switch is hidden and values stay imperial.
     - The nav's **Archive** button opens a menu that `SiteNavigation.astro` builds from `racePages.ts`: a "See all" link, then one link per `archive/stupor-bowl-N/` folder, newest first.
       - Each link is `<span class="race-number">Stupor Bowl N</span> <span class="race-year">YYYY</span>`. The year sits on its own line at 80% size.
       - The space between the spans is an explicit `{" "}`, because Astro's HTML compression removes the newline. Without it, screen readers would read "Stupor Bowl 272026".

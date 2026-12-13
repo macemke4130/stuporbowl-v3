@@ -1,0 +1,361 @@
+---
+// Race-day weather for an archive race page, as a grid of tiles. ArchiveRaceLayout renders it under the top
+// ArchiveNavigation; it renders nothing for races without a `weather` line in src/data/races.ts.
+//
+// The data is one day's row from the National Weather Service F6 climate summary (preliminary monthly climate data)
+// for Twin Cities MN, pasted as is. F6 values are imperial (°F, inches, mph); a switch shows them in metric.
+import { races, raceYear } from "../data/races";
+
+interface Props {
+  raceNumber: number;
+  class?: string;
+}
+
+const { raceNumber } = Astro.props;
+const race = races.find((entry) => entry.number === raceNumber);
+
+// ---- Parsing the F6 row -------------------------------------------------------------------------------------------
+//
+// An F6 row is whitespace-separated columns, in this order:
+//
+//   DY    day of the month
+//   MAX   high temperature, °F
+//   MIN   low temperature, °F
+//   AVG   average temperature, °F
+//   DEP   departure from normal average temperature, °F         (not shown)
+//   HDD   heating degree days                                   (not shown)
+//   CDD   cooling degree days                                   (not shown)
+//   WTR   precipitation, inches of water (rain plus melted snow)
+//   SNW   new snowfall, inches
+//   DPTH  snow depth on the ground, inches
+//   SPD   average wind speed, mph
+//   SPD   fastest 2-minute wind speed, mph
+//   DIR   direction of that fastest 2-minute wind, degrees (0/360 = from the north, 90 = east)
+//   MIN   minutes of sunshine                                   (not shown)
+//   PSBL  percent of possible sunshine
+//   S-S   average sky cover from sunrise to sunset, in tenths (0 = clear, 10 = overcast)
+//   WX    weather type codes, e.g. 1 = fog, 8 = smoke or haze  (not shown; usually blank)
+//   SPD   peak wind gust, mph
+//   DR    direction of the peak gust, degrees                    (not shown)
+//
+// "M" means missing and "T" means a trace (more than zero but too little to measure). WX is often blank, so a row
+// has 18 or 19 columns; the peak gust is always the second-to-last.
+
+type Reading = number | "missing" | "trace";
+
+const parseWeatherRow = (row: string) => {
+  const columns = row.trim().split(/\s+/);
+
+  if (columns.length < 18 || columns.length > 19) {
+    throw new Error(
+      `Stupor Bowl ${raceNumber}: the weather line should have 18 or 19 columns (the F6 row), but has ${columns.length}: "${row}"`,
+    );
+  }
+
+  const read = (index: number, name: string): Reading => {
+    const value = columns[index];
+    if (value === "M") return "missing";
+    if (value === "T") return "trace";
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+      throw new Error(`Stupor Bowl ${raceNumber}: the weather column ${name} is "${value}", which isn't a number, M or T.`);
+    }
+    return number;
+  };
+
+  return {
+    day: read(0, "DY"),
+    high: read(1, "MAX"),
+    low: read(2, "MIN"),
+    average: read(3, "AVG"),
+    precipitation: read(7, "WTR"),
+    snowfall: read(8, "SNW"),
+    snowDepth: read(9, "DPTH"),
+    averageWind: read(10, "SPD (average)"),
+    maximumWind: read(11, "SPD (fastest 2-minute)"),
+    maximumWindDirection: read(12, "DIR"),
+    sunshinePercent: read(14, "PSBL"),
+    skyCoverTenths: read(15, "S-S"),
+    peakGust: read(columns.length - 2, "SPD (peak gust)"),
+  };
+};
+
+const weather = race?.weather ? parseWeatherRow(race.weather) : undefined;
+
+// Guard against pasting the wrong day's row.
+if (weather && race) {
+  const raceDay = new Date(`${race.date} 12:00`).getDate();
+  if (weather.day !== raceDay) {
+    throw new Error(`Stupor Bowl ${raceNumber} was on day ${raceDay} of the month, but its weather line is for day ${weather.day}.`);
+  }
+}
+
+// ---- Formatting ---------------------------------------------------------------------------------------------------
+
+const notRecorded = "Not recorded";
+
+// Each value is shown in imperial, and the switch swaps in the metric text.
+interface Value {
+  imperial: string;
+  metric: string;
+}
+
+const same = (text: string): Value => ({ imperial: text, metric: text });
+
+const temperature = (fahrenheit: Reading): Value =>
+  typeof fahrenheit === "number"
+    ? { imperial: `${fahrenheit}°F`, metric: `${Math.round(((fahrenheit - 32) * 5) / 9)}°C` }
+    : same(notRecorded);
+
+// Precipitation is in hundredths of an inch, so millimetres with one decimal.
+const precipitation = (inches: Reading): Value => {
+  if (inches === "trace") return same("Trace");
+  if (inches === "missing") return same(notRecorded);
+  return { imperial: `${inches.toFixed(2)} in`, metric: `${(inches * 25.4).toFixed(1)} mm` };
+};
+
+// New snowfall is measured to a tenth of an inch and snow depth in whole inches; centimetres get one decimal.
+const snow = (inches: Reading, decimals: number): Value => {
+  if (inches === "trace") return same("Trace");
+  if (inches === "missing") return same(notRecorded);
+  return { imperial: `${inches.toFixed(decimals)} in`, metric: `${(inches * 2.54).toFixed(1)} cm` };
+};
+
+const speed = (mph: Reading): Value =>
+  typeof mph === "number" ? { imperial: `${mph} mph`, metric: `${Math.round(mph * 1.609344)} km/h` } : same(notRecorded);
+
+// The eight compass points; each covers 45°, centred on its direction.
+const compassPoints = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
+const compassName = (degrees: Reading): string =>
+  typeof degrees === "number" ? compassPoints[Math.round((degrees % 360) / 45) % 8] : notRecorded;
+
+// The National Weather Service's sky condition names, by fraction of the sky covered by cloud.
+const skyName = (percent: number): string => {
+  if (percent <= 5) return "Clear";
+  if (percent <= 25) return "Mostly Clear";
+  if (percent <= 50) return "Partly Cloudy";
+  if (percent <= 87) return "Mostly Cloudy";
+  return "Cloudy";
+};
+
+interface Tile {
+  label: string;
+  value: Value;
+  detail?: Value;
+}
+
+const tiles: Tile[] = weather
+  ? [
+      { label: "High Temperature", value: temperature(weather.high) },
+      { label: "Low Temperature", value: temperature(weather.low) },
+      { label: "Average Temperature", value: temperature(weather.average) },
+      { label: "Precipitation", value: precipitation(weather.precipitation) },
+      { label: "New Snowfall", value: snow(weather.snowfall, 1) },
+      { label: "Snow Depth", value: snow(weather.snowDepth, 0) },
+      { label: "Average Wind", value: speed(weather.averageWind) },
+      {
+        label: "Maximum Wind",
+        value: speed(weather.maximumWind),
+        detail:
+          typeof weather.peakGust === "number"
+            ? (({ imperial, metric }) => ({ imperial: `Gusts to ${imperial}`, metric: `Gusts to ${metric}` }))(speed(weather.peakGust))
+            : undefined,
+      },
+      { label: "Wind Direction", value: same(compassName(weather.maximumWindDirection)) },
+      typeof weather.skyCoverTenths === "number"
+        ? {
+            label: "Sky",
+            value: same(skyName(weather.skyCoverTenths * 10)),
+            detail: same(`${weather.skyCoverTenths * 10}% cloud cover`),
+          }
+        : { label: "Sky", value: same(notRecorded) },
+      // Many stations no longer measure sunshine, so this tile only appears when it was recorded.
+      ...(typeof weather.sunshinePercent === "number"
+        ? [{ label: "Sunshine", value: same(`${weather.sunshinePercent}%`), detail: same("of possible sunshine") }]
+        : []),
+    ]
+  : [];
+
+const year = race ? raceYear(race) : undefined;
+---
+
+{weather && (
+  <section class:list={["weather", Astro.props.class]} aria-labelledby="weather-title">
+    <div class="weather-header">
+      <h2 id="weather-title">Weather Conditions</h2>
+
+      <fieldset class="weather-units" hidden>
+        <legend class="sr-only">Units</legend>
+        <label>
+          <input type="radio" name="weather-units" value="imperial" checked />
+          Imperial
+        </label>
+        <label>
+          <input type="radio" name="weather-units" value="metric" />
+          Metric
+        </label>
+      </fieldset>
+    </div>
+
+    <dl class="weather-tiles">
+      {tiles.map(({ label, value, detail }) => (
+        <div class="weather-tile">
+          <dt>{label}</dt>
+          <dd class="weather-value" data-imperial={value.imperial} data-metric={value.metric}>
+            {value.imperial}
+          </dd>
+          {detail && (
+            <dd class="weather-detail" data-imperial={detail.imperial} data-metric={detail.metric}>
+              {detail.imperial}
+            </dd>
+          )}
+        </div>
+      ))}
+    </dl>
+
+    <p class="weather-credit">
+      Source: <a href="https://www.weather.gov/mpx/">National Weather Service, Twin Cities MN</a>, daily climate data for {race?.date}.
+    </p>
+  </section>
+)}
+
+{
+  /* Only races with weather get the units script. The choice is remembered across race pages. */
+  weather && (
+    <script is:inline>
+      // A block keeps these names out of the shared global scope of inline scripts.
+      {
+        const unitsSwitch = document.querySelector(".weather-units");
+
+        if (unitsSwitch) {
+          const storageKey = "stuporbowl-weather-units";
+          const values = document.querySelectorAll(".weather [data-imperial]");
+
+          const showUnits = (units) => {
+            for (const value of values) value.textContent = value.dataset[units];
+            unitsSwitch.querySelector(`input[value="${units}"]`).checked = true;
+          };
+
+          unitsSwitch.hidden = false;
+          if (localStorage.getItem(storageKey) === "metric") showUnits("metric");
+
+          unitsSwitch.addEventListener("change", (event) => {
+            showUnits(event.target.value);
+            localStorage.setItem(storageKey, event.target.value);
+          });
+        }
+      }
+    </script>
+  )
+}
+
+<style>
+  @layer components {
+    .weather {
+      margin-block: 2rem;
+    }
+
+    .weather-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      margin-block-end: 1rem;
+
+      h2 {
+        margin: 0;
+        padding-inline: 0;
+        font-size: 2rem;
+        font-weight: bold;
+      }
+    }
+
+    /* A two-option segmented switch. */
+    .weather-units {
+      display: flex;
+      margin: 0;
+      padding: 0;
+      border: 1px solid color-mix(in srgb, var(--site-text-color) 40%, transparent);
+      border-radius: 999px;
+      overflow: hidden;
+
+      &[hidden] {
+        display: none;
+      }
+
+      label {
+        position: relative;
+        padding: 0.25rem 0.875rem;
+        font-size: 0.875rem;
+        cursor: pointer;
+
+        &:has(:checked) {
+          background: var(--site-text-color);
+          color: var(--site-background-color);
+        }
+
+        &:has(:focus-visible) {
+          outline: 3px solid var(--site-text-color);
+          outline-offset: -5px;
+        }
+      }
+
+      input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+
+    .weather-tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(10rem, 45%), 1fr));
+      gap: 0.5rem;
+      margin: 0;
+    }
+
+    .weather-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      padding: 0.75rem;
+      border-radius: var(--round);
+      background: color-mix(in srgb, var(--site-text-color) 8%, var(--site-background-color));
+
+      dt {
+        font-size: 0.8125rem;
+        color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+      }
+
+      dd {
+        margin: 0;
+      }
+    }
+
+    .weather-value {
+      font-size: 1.5rem;
+      font-weight: bold;
+      line-height: 1.2;
+    }
+
+    .weather-detail {
+      font-size: 0.8125rem;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+    }
+
+    .weather-credit {
+      margin-block: 0.75rem 0;
+      padding-inline: 0;
+      font-size: 0.8125rem;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+    }
+
+    /* On phones the tiles' text keeps the site's side padding. */
+    @media (max-width: 991px) {
+      .weather {
+        padding-inline: 1rem;
+      }
+    }
+  }
+</style>
