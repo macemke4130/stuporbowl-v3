@@ -1,17 +1,58 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import TextHero from "../components/TextHero.astro";
+import FiftyFifty from "../components/FiftyFifty.astro";
+import { submissionEmail } from "../data/contact";
+import callForSponsors from "../assets/images/call-for-sponsors-2027.webp";
+import callForVolunteers from "../assets/images/call-for-volunteers-2027.webp";
+
+const sponsorHref = `mailto:${submissionEmail}?subject=${encodeURIComponent("Sponsoring Stupor Bowl 28")}`;
 ---
 
-<Layout>
+<Layout contentWidth="feature">
   <TextHero>
     <div class="h1">
-      <h1>Stupor Bowl</h1><wbr />
+      <h1>Stupor Bowl</h1>
+      <wbr />
       <span> 28</span>
     </div>
-    <h2><time datetime="2027-02-13">Saturday, February 13th 2027</time></h2>
+    <h2>
+      <time datetime="2027-02-13">Saturday, February 13th 2027</time>
+    </h2>
     <div class="location">Minneapolis, Minnesota</div>
   </TextHero>
+  <FiftyFifty image={callForSponsors} labelledby="sponsors-title">
+    <h2 id="sponsors-title">Call For Sponsors</h2>
+    <p>We know you sell cool shit, make cool shit and work for all the rad bike companies. Sponsor Stupor Bowl!</p>
+    <p>
+      Art, bikes, bags, parts, accessories, etc. Our podium winners want YOUR swag. Get your logo on the shirt all your friends will be wearing in 2027. Email{" "}
+      <a href="mailto:stuporbowl28@gmail.com">
+        stuporbowl28
+        <wbr />
+        @gmail.com
+      </a>{" "}
+      to get involved.
+    </p>
+    <a href="mailto:stuporbowl28@gmail.com" class="button">
+      Become a Sponsor
+    </a>
+  </FiftyFifty>
+  <FiftyFifty image={callForVolunteers} flip labelledby="volunteers-title">
+    <h2 id="volunteers-title">Call For Volunteers</h2>
+    <p>Help us run the race! Work a checkpoint, haul some gear, assist with admin... We need your help!</p>
+    <p>
+      Email{" "}
+      <a href="mailto:stuporbowl28@gmail.com">
+        stuporbowl28
+        <wbr />
+        @gmail.com
+      </a>{" "}
+      to volunteer.
+    </p>
+    <a href="mailto:stuporbowl28@gmail.com" class="button">
+      Volunteer
+    </a>
+  </FiftyFifty>
   <section aria-labelledby="posts-title">
     <h2 id="posts-title">Latest News</h2>
     <div id="posts-container">Loading news...</div>

@@ -71,7 +71,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - cascade layers `reset, defaults, layout, components, utilities, overrides`. Put new global styles in the matching `@layer`.
   - The site is dark themed, uses logical properties (`inline-size`, `margin-block`) and is mobile first, with the main breakpoint at 992px.
 - **Pages** ([src/pages/](src/pages/)):
-  - `index.astro`: the Stupor Bowl 28 hero (Feb 13 2027) plus "Latest News" from `GET /api/posts`.
+  - `index.astro`: the Stupor Bowl 28 hero (Feb 13 2027), a `FiftyFifty` call for sponsors (mailto `submissionEmail`), then "Latest News" from `GET /api/posts`.
   - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page. `stupor-bowl-3` is the template:
     - Race pages use [ArchiveRaceLayout](src/layouts/ArchiveRaceLayout.astro), not `Layout`, and pass their hero with `slot="hero"`. The layout:
       - reads the race number from the URL
@@ -133,6 +133,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `404.astro`.
 - **Components** ([src/components/](src/components/)):
   - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper that passes every attribute, such as `id`, `aria-labelledby` and `closedby`, through to the `<dialog>`; `closeButton` adds a × close button that works without script).
+  - [FiftyFifty](src/components/FiftyFifty.astro): an image and slotted text, half and half, on a card tile at page width. `image` is an imported image (aspect ratio kept), `alt` defaults to `""`, `flip` puts the image on the left (it's on the right by default), `labelledby` (the slotted heading's id) makes it a `<section aria-labelledby>` region instead of a `<div>`, `loading` defaults to `"lazy"`. Phones stack it with the image on top. The text (usually `h2`, `p` and an `<a class="button">` you add yourself) is vertically centred and always start-aligned. Used on the homepage for the call for sponsors.
   - [FormMessage](src/components/FormMessage.astro): a form's success or failure message, a `role="status"` paragraph that stays in the page while empty so screen readers announce it when filled. Scripts set `dataset.state` to `"success"` or `"error"` and fill it with `replaceChildren(text, optionalLink)`. Used by login, new post and edit post.
   - [RichTextEditor](src/components/RichTextEditor.astro): a Tiptap editor wrapped in a `<rich-text-editor>` custom element. Use it like a textarea: `<RichTextEditor id="post-content" label="Content" />`, then read and write HTML through the element's `.value`, which is `""` when empty.
     - The toolbar offers bold, italic, link, H2, H3, quote, bulleted and numbered lists, undo and redo. It follows the ARIA toolbar pattern: one Tab stop, then arrow keys, Home and End.
