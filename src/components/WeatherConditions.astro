@@ -175,21 +175,7 @@ const year = race ? raceYear(race) : undefined;
 
 {weather && (
   <section class:list={["weather", Astro.props.class]} aria-labelledby="weather-title">
-    <div class="weather-header">
-      <h2 id="weather-title">Weather Conditions</h2>
-
-      <fieldset class="weather-units" hidden>
-        <legend class="sr-only">Units</legend>
-        <label class="focus-label">
-          <input type="radio" name="weather-units" value="imperial" checked />
-          Imperial
-        </label>
-        <label class="focus-label">
-          <input type="radio" name="weather-units" value="metric" />
-          Metric
-        </label>
-      </fieldset>
-    </div>
+    <h2 id="weather-title">Weather Conditions</h2>
 
     <dl class="weather-tiles">
       {tiles.map(({ label, value, detail }) => (
@@ -206,6 +192,18 @@ const year = race ? raceYear(race) : undefined;
         </div>
       ))}
     </dl>
+
+    <fieldset class="weather-units" hidden>
+      <legend class="sr-only">Units</legend>
+      <label class="focus-label">
+        <input type="radio" name="weather-units" value="imperial" checked />
+        Imperial
+      </label>
+      <label class="focus-label">
+        <input type="radio" name="weather-units" value="metric" />
+        Metric
+      </label>
+    </fieldset>
 
     <p class="weather-credit">
       Source: <a href="https://www.weather.gov/mpx/">National Weather Service, Twin Cities MN</a>, daily climate data for {race?.date}.
@@ -245,31 +243,29 @@ const year = race ? raceYear(race) : undefined;
   @layer components {
     .weather {
       margin-block: 2rem;
-    }
-
-    .weather-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1rem;
-      margin-block-end: 1rem;
 
       h2 {
-        margin: 0;
+        margin-block: 0 1rem;
         padding-inline: 0;
         font-size: 2rem;
         font-weight: bold;
+        text-align: center;
       }
     }
 
     /* A two-option segmented switch. */
     .weather-units {
       display: flex;
-      margin: 0;
+      inline-size: fit-content;
+      margin: 0.75rem 0 0;
       padding: 0;
       border: 1px solid color-mix(in srgb, var(--site-text-color) 40%, transparent);
       border-radius: 999px;
+      margin-inline: auto;
+
+      @media (min-width: 992px) {
+        margin-inline: 0 auto;
+      }
 
       &[hidden] {
         display: none;
