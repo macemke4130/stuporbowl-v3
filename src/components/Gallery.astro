@@ -5,15 +5,23 @@
 // The large photos sit in a horizontal scroll-snap track, so swiping, trackpads and arrow keys work natively and
 // it works without JavaScript (thumbnails are links to each slide). The script adds Previous / Next, keeps the
 // current thumbnail marked, and makes the track bounce instead of looping when there's nothing further to go to.
+// After the last photo, a final slide asks people to email in their own photos. Captions come from each
+// photographer's config.json (see src/data/gallery.ts).
 import { Image } from "astro:assets";
 import { formatTakenAt, type GalleryPhoto } from "../data/gallery";
+import { submissionEmail } from "../data/contact";
 
 interface Props {
   photos: GalleryPhoto[];
+  /** Used in the subject of the "send your photos" email. */
+  raceNumber?: number;
   class?: string;
 }
 
-const { photos } = Astro.props;
+const { photos, raceNumber } = Astro.props;
+
+const raceName = raceNumber ? `Stupor Bowl ${raceNumber}` : "Stupor Bowl";
+const submitHref = `mailto:${submissionEmail}?subject=${encodeURIComponent(`Photos from ${raceName}`)}`;
 
 // Sizes for the srcset, never wider than the original, which is always included.
 const widthsFor = (photo: GalleryPhoto) => [
@@ -22,13 +30,15 @@ const widthsFor = (photo: GalleryPhoto) => [
 
 const slides = photos.map((photo, index) => {
   const time = formatTakenAt(photo.takenAt);
-  return { photo, time, id: `gallery-photo-${index + 1}`, alt: `Photo by ${photo.photographerName} at ${time}` };
+  const credit = `Photo by ${photo.photographerName} at ${time}`;
+  return { photo, time, id: `gallery-photo-${index + 1}`, alt: photo.caption ? `${photo.caption}. ${credit}` : credit };
 });
 ---
 
 {photos.length > 0 && (
   <section class:list={["gallery", Astro.props.class]} aria-labelledby="gallery-title" aria-roledescription="carousel">
     <h2 id="gallery-title">Submitted Photos</h2>
+    <p class="gallery-subheading">Photos taken in chronological order on race day</p>
 
     <div class="gallery-track" tabindex="0" aria-label="Photos, scroll sideways">
       {slides.map(({ photo, time, id, alt }, index) => (
@@ -42,10 +52,25 @@ const slides = photos.map((photo, index) => {
             decoding="async"
           />
           <figcaption>
-            Photo by {photo.photographerName} · <time datetime={photo.takenAt.toISOString()}>{time}</time>
+            {photo.caption && <span class="gallery-caption">{photo.caption}</span>}
+            <span class="gallery-credit">
+              Photo by {photo.photographerName} · <time datetime={photo.takenAt.toISOString()}>{time}</time>
+            </span>
           </figcaption>
         </figure>
       ))}
+
+      <div class="gallery-slide gallery-submit-slide" id="gallery-submit" role="group" aria-roledescription="slide" aria-label="Send your photos">
+        <div class="gallery-submit">
+          <p class="gallery-submit-heading">Were you there?</p>
+          <p>
+            Send your photos from {raceName.replace(" ", "\u00a0")} to <a href={submitHref}>{submissionEmail}</a> and we'll add them to this gallery.
+          </p>
+          <a class="button" href={submitHref}>
+            Send Your Photos
+          </a>
+        </div>
+      </div>
     </div>
 
     <div class="gallery-controls" hidden>
@@ -53,7 +78,7 @@ const slides = photos.map((photo, index) => {
         <span aria-hidden="true">←</span> Previous
       </button>
       <span class="gallery-position" aria-live="polite">
-        1 of {photos.length}
+        Photo 1 of {photos.length}
       </span>
       <button type="button" class="gallery-next">
         Next <span aria-hidden="true">→</span>
@@ -64,14 +89,40 @@ const slides = photos.map((photo, index) => {
       {slides.map(({ photo, id, alt }, index) => (
         <li>
           <a class="gallery-thumbnail" href={`#${id}`} data-index={index} aria-current={index === 0 ? "true" : undefined}>
-            <Image src={photo.image} alt={alt} widths={[120, 240]} sizes="6rem" loading="lazy" decoding="async" />
+            <Image src={photo.image} alt={alt} widths={[120, 240]} sizes="(min-width: 992px) 6rem, 3.6rem" loading="lazy" decoding="async" />
           </a>
         </li>
       ))}
+      <li>
+        <a class="gallery-thumbnail gallery-thumbnail-submit" href="#gallery-submit" data-index={photos.length}>
+          <span aria-hidden="true">+</span>
+          <span class="sr-only">Send your photos</span>
+        </a>
+      </li>
     </ol>
 
-    <button type="button" class="gallery-show-all" aria-controls="gallery-thumbnails" aria-expanded="false" hidden>
-      Show all thumbnails
+    <!-- An icon button: the grid icon shows every thumbnail, the row icon puts them back in a row.
+         aria-label (and the title tooltip) say what the button will do; aria-expanded says which state it's in. -->
+    <button
+      type="button"
+      class="gallery-show-all"
+      aria-controls="gallery-thumbnails"
+      aria-expanded="false"
+      aria-label="Show all thumbnails"
+      title="Show all thumbnails"
+      hidden
+    >
+      <svg class="gallery-icon-grid" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+        <rect x="2" y="2" width="7" height="7" rx="1.5" />
+        <rect x="11" y="2" width="7" height="7" rx="1.5" />
+        <rect x="2" y="11" width="7" height="7" rx="1.5" />
+        <rect x="11" y="11" width="7" height="7" rx="1.5" />
+      </svg>
+      <svg class="gallery-icon-row" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+        <rect x="0.5" y="7.5" width="5" height="5" rx="1.25" />
+        <rect x="7.5" y="7.5" width="5" height="5" rx="1.25" />
+        <rect x="14.5" y="7.5" width="5" height="5" rx="1.25" />
+      </svg>
     </button>
   </section>
 )}
@@ -92,6 +143,8 @@ const slides = photos.map((photo, index) => {
         const previousButton = gallery.querySelector(".gallery-previous");
         const nextButton = gallery.querySelector(".gallery-next");
         const position = gallery.querySelector(".gallery-position");
+        // The last slide is the "send your photos" one, not a photo.
+        const photoCount = slides.length - 1;
         const showAllButton = gallery.querySelector(".gallery-show-all");
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
         let currentIndex = 0;
@@ -131,7 +184,7 @@ const slides = photos.map((photo, index) => {
         const setCurrent = (index) => {
           if (index === currentIndex) return;
           currentIndex = index;
-          position.textContent = `${index + 1} of ${slides.length}`;
+          position.textContent = index < photoCount ? `Photo ${index + 1} of ${photoCount}` : "Send yours";
 
           thumbnails.forEach((thumbnail, i) => {
             if (i === index) thumbnail.setAttribute("aria-current", "true");
@@ -178,7 +231,9 @@ const slides = photos.map((photo, index) => {
         showAllButton.addEventListener("click", () => {
           const showAll = thumbnailList.classList.toggle("show-all");
           showAllButton.setAttribute("aria-expanded", String(showAll));
-          showAllButton.textContent = showAll ? "Show thumbnails in a row" : "Show all thumbnails";
+          const label = showAll ? "Show thumbnails in a row" : "Show all thumbnails";
+          showAllButton.setAttribute("aria-label", label);
+          showAllButton.title = label;
           updateShowAll();
           // If collapsing hid the button (the row fits now), keep keyboard focus nearby.
           if (showAllButton.hidden) thumbnails[currentIndex].focus();
@@ -194,11 +249,19 @@ const slides = photos.map((photo, index) => {
       margin-block: 2rem;
 
       h2 {
-        margin-block: 0 1rem;
+        margin-block: 0 0.25rem;
         padding-inline: 0;
         font-size: 2rem;
         font-weight: bold;
       }
+    }
+
+    .gallery-subheading {
+      margin-block: 0 1rem;
+      padding-inline: 0;
+      text-align: center;
+      font-size: 0.875rem;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
     }
 
     /* The large photos: one per view, swiped or scrolled sideways and snapping to each photo.
@@ -244,10 +307,56 @@ const slides = photos.map((photo, index) => {
       }
 
       figcaption {
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
         margin-block-start: 0.5rem;
-        font-size: 0.875rem;
-        color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
       }
+    }
+
+    .gallery-caption {
+      font-size: 1rem;
+    }
+
+    .gallery-credit {
+      font-size: 0.875rem;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+    }
+
+    /* The last slide: the same shape as a photo, asking for more. */
+    .gallery-submit-slide {
+      display: grid;
+      align-items: start;
+    }
+
+    .gallery-submit {
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 0.75rem;
+      inline-size: 100%;
+      aspect-ratio: 4 / 3;
+      max-block-size: 75vh;
+      padding: 1.5rem;
+      box-sizing: border-box;
+      text-align: center;
+      text-wrap: balance;
+      background: color-mix(in srgb, var(--site-text-color) 8%, var(--site-background-color));
+
+      p {
+        margin: 0;
+        padding-inline: 0;
+        max-inline-size: 36ch;
+      }
+
+      .button {
+        margin: 0;
+      }
+    }
+
+    .gallery-submit-heading {
+      font-size: 1.75rem;
+      font-weight: bold;
     }
 
     .gallery-controls {
@@ -255,7 +364,7 @@ const slides = photos.map((photo, index) => {
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-      margin-block: 0.75rem;
+      margin-block-start: 0.5rem;
 
       &[hidden] {
         display: none;
@@ -320,8 +429,33 @@ const slides = photos.map((photo, index) => {
       }
     }
 
+    .gallery-thumbnail-submit {
+      display: grid;
+      place-items: center;
+      border: 2px dashed color-mix(in srgb, var(--site-text-color) 60%, transparent);
+      box-sizing: border-box;
+      font-size: 2rem;
+      color: var(--site-text-color);
+      text-decoration: none;
+    }
+
+    /* A square icon button; the icon follows aria-expanded. */
     .gallery-show-all {
+      display: grid;
+      place-items: center;
       margin-block-start: 0.75rem;
+      padding: 0.5rem;
+
+      svg {
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+        fill: currentColor;
+      }
+
+      &[aria-expanded="false"] .gallery-icon-row,
+      &[aria-expanded="true"] .gallery-icon-grid {
+        display: none;
+      }
 
       &[hidden] {
         display: none;
@@ -361,6 +495,30 @@ const slides = photos.map((photo, index) => {
         margin-inline: 0;
         padding-inline: 1rem;
         scroll-padding-inline: 1rem;
+        padding-block-end: 0.75rem;
+      }
+
+      /* Swiping replaces Previous / Next on phones; the position stays, centred. */
+      .gallery-controls {
+        justify-content: center;
+      }
+
+      .gallery-previous,
+      .gallery-next {
+        display: none;
+      }
+
+      /* 40% smaller than on desktop. */
+      .gallery-thumbnail {
+        inline-size: 3.6rem;
+      }
+
+      .gallery-thumbnail-submit {
+        font-size: 1.5rem;
+      }
+
+      .gallery-submit-heading {
+        font-size: 1.375rem;
       }
     }
 

@@ -1,4 +1,6 @@
 ---
+import { submissionEmail } from "../data/contact";
+
 const { thing } = Astro.props;
 ---
 
@@ -7,10 +9,10 @@ const { thing } = Astro.props;
     <h2>This {thing} is incomplete!</h2>
     <p>You can help by submitting any content whatsoever to the archive.</p>
     <p>
-      Send an email to <a href="mailto:stuporbowl-mpls@proton.me">stuporbowl-mpls@proton.me</a> with any Photos, Videos, Links, Stories, Race Results, Flyers, Manifests,
+      Send an email to <a href={`mailto:${submissionEmail}`}>{submissionEmail}</a> with any Photos, Videos, Links, Stories, Race Results, Flyers, Manifests,
       Spoke Cards, Patches, Clothing, Prizes or more!
     </p>
-    <a class="button" href="mailto:stuporbowl-mpls@proton.me">Submit Content</a>
+    <a class="button" href={`mailto:${submissionEmail}`}>Submit Content</a>
   </div>
 </div>
 <style>

@@ -1,0 +1,211 @@
+---
+// A race's podiums: one table per podium (Place, Name, and Note when any place in that table has one).
+// A place's footnote shows as a superscript number after its note, linking to the "Notes" list under the last table;
+// each footnote there has a link back, hidden until it's focused by keyboard.
+// The data comes from src/pages/archive/stupor-bowl-<number>/_podiums.ts through getPodiums() in src/data/podiums.ts.
+// ArchiveRaceLayout renders it before the page content; races without a _podiums.ts show nothing.
+import { getPodiums, ordinal } from "../data/podiums";
+
+interface Props {
+  raceNumber: number;
+  class?: string;
+}
+
+const { podiums, footnotes } = getPodiums(Astro.props.raceNumber);
+---
+
+{podiums.length > 0 && (
+  <section class:list={["podiums", Astro.props.class]} aria-labelledby="podiums-title">
+    <h2 id="podiums-title">Podiums</h2>
+
+    <div class="podiums-list">
+      {podiums.map((podium) => (
+        <table class="podium">
+          <caption>{podium.title}</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="podium-place">
+                Place
+              </th>
+              <th scope="col">Name</th>
+              {podium.hasNotes && <th scope="col">Note</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {podium.places.map((place) => (
+              <tr>
+                <td class="podium-place">{ordinal(place.place)}</td>
+                <th scope="row" class="podium-name">
+                  {place.name}
+                </th>
+                {podium.hasNotes && (
+                  <td class="podium-note">
+                    {place.note}
+                    {place.footnoteNumber && (
+                      <sup>
+                        <a
+                          class="podium-footnote-ref"
+                          id={`podium-note-ref-${place.footnoteNumber}`}
+                          href={`#podium-note-${place.footnoteNumber}`}
+                          aria-label={`Note ${place.footnoteNumber}`}
+                        >
+                          {place.footnoteNumber}
+                        </a>
+                      </sup>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+    </div>
+
+    {footnotes.length > 0 && (
+      <div class="podium-footnotes">
+        <h3 id="podium-notes-title">Notes</h3>
+        <ol aria-labelledby="podium-notes-title">
+          {footnotes.map(({ number, text }) => (
+            <li id={`podium-note-${number}`}>
+              {text}{" "}
+              <a class="podium-footnote-back" href={`#podium-note-ref-${number}`} aria-label={`Back to note ${number} in the table`}>
+                ↩
+              </a>
+            </li>
+          ))}
+        </ol>
+      </div>
+    )}
+  </section>
+)}
+
+<style>
+  @layer components {
+    .podiums {
+      margin-block: 2rem;
+
+      h2 {
+        margin-block: 0 1rem;
+        padding-inline: 0;
+        font-size: 2rem;
+        font-weight: bold;
+      }
+    }
+
+    /* Tables side by side where there's room, one per line on phones. */
+    .podiums-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+      gap: 1rem;
+      align-items: start;
+    }
+
+    .podium {
+      inline-size: 100%;
+      border-collapse: collapse;
+      border-radius: var(--round);
+      overflow: hidden;
+      background: color-mix(in srgb, var(--site-text-color) 8%, var(--site-background-color));
+      font-size: 0.9375rem;
+
+      caption {
+        padding-block: 0 0.5rem;
+        text-align: start;
+        font-size: 1.125rem;
+        font-weight: bold;
+      }
+
+      th,
+      td {
+        padding: 0.5rem 0.75rem;
+        text-align: start;
+        vertical-align: top;
+      }
+
+      thead th {
+        font-size: 0.8125rem;
+        font-weight: normal;
+        color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+        border-block-end: 1px solid color-mix(in srgb, var(--site-text-color) 20%, transparent);
+      }
+
+      tbody tr + tr {
+        border-block-start: 1px solid color-mix(in srgb, var(--site-text-color) 10%, transparent);
+      }
+    }
+
+    .podium-place {
+      inline-size: 3.5rem;
+      white-space: nowrap;
+    }
+
+    .podium-name {
+      font-weight: bold;
+    }
+
+    .podium-note {
+      font-size: 0.875rem;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+
+      sup {
+        margin-inline-start: 0.125rem;
+        line-height: 0;
+      }
+    }
+
+    .podium-footnote-ref {
+      color: var(--site-text-color);
+    }
+
+    .podium-footnotes {
+      margin-block-start: 1.5rem;
+      padding-block-start: 0.75rem;
+      border-block-start: 1px solid color-mix(in srgb, var(--site-text-color) 20%, transparent);
+      font-size: 0.875rem;
+
+      h3 {
+        margin-block: 0 0.5rem;
+        padding-inline: 0;
+        font-size: 0.875rem;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        text-align: start;
+      }
+
+      ol {
+        margin: 0;
+        padding-inline-start: 1.5rem;
+      }
+
+      li {
+        margin-block: 0.25rem;
+        padding-inline: 0;
+        color: color-mix(in srgb, var(--site-text-color) 80%, transparent);
+      }
+
+      /* The note a superscript just jumped to. */
+      li:target {
+        color: var(--site-text-color);
+        background: color-mix(in srgb, var(--site-text-color) 10%, transparent);
+      }
+    }
+
+    /* The link back to the table: for keyboard and screen reader users, so it's only visible while focused. */
+    .podium-footnote-back:not(:focus) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 991px) {
+      .podiums {
+        padding-inline: 1rem;
+      }
+    }
+  }
+</style>

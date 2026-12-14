@@ -1,13 +1,16 @@
 ---
 import ArchiveRaceLayout from "../../../layouts/ArchiveRaceLayout.astro";
 import Submission from "../../../components/Submission.astro";
-import TextHero from "../../../components/TextHero.astro";
+import Hero from "../../../components/Hero.astro";
+import heroImage from "./images/hero.jpg";
 ---
 
 <ArchiveRaceLayout>
-  <TextHero slot="hero">
+  <Hero slot="hero" background={heroImage}>
     <h1>Stupor Bowl 27</h1>
-    <time id="date-published" datetime="2026-02-07">February 7th, 2026</time>
-  </TextHero>
+    <time id="date-published" datetime="2026-02-07">
+      February 7th, 2026
+    </time>
+  </Hero>
   <Submission thing={"article"} />
 </ArchiveRaceLayout>

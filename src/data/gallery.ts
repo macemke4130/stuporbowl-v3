@@ -2,11 +2,13 @@
 //
 //   gallery/
 //     lucas-mace/          one folder per photographer ("firstname-lastname" or just "firstname")
-//       config.json        { "photographerName": "Lucas Mace", "adjustMinutes": 0 }
+//       config.json        { "photographerName": "Lucas Mace", "adjustMinutes": 0, "captions": { "2026-mace-35.webp": "Podium" } }
 //       2026-mace-0.webp   photos straight from a phone or camera (after resizing), with their EXIF data intact
 //
 // Only photos with an EXIF "date taken" are used, so scans that end up here by mistake are skipped with a warning.
 // Photos are sorted by when they were taken, across all photographers. adjustMinutes corrects a camera whose clock was wrong.
+// captions is optional: file name → a short caption shown above the photo credit. A caption for a file that isn't in the
+// folder fails the build, so typos don't silently drop captions.
 // GPS coordinates are read now for a future map; the gallery doesn't send them to the browser.
 // The resized images Astro generates have no EXIF. But Astro also copies each original, unchanged and with its GPS data,
 // into dist/_astro/ under a hashed name. Nothing links to those copies, but they can be downloaded by anyone who has the address.
@@ -22,6 +24,8 @@ export interface GalleryPhoto {
   /** The photographer's folder name, e.g. "lucas-mace". */
   photographerSlug: string;
   photographerName: string;
+  /** From config.json "captions", if this photo has one. */
+  caption?: string;
   /** When the photo was taken, after adjustMinutes. */
   takenAt: Date;
   latitude: number | null;
@@ -31,6 +35,8 @@ export interface GalleryPhoto {
 interface PhotographerConfig {
   photographerName: string;
   adjustMinutes: number;
+  /** File name → caption. */
+  captions: Record<string, string>;
 }
 
 // Every race takes place in Minneapolis in winter (Central Standard Time). Used when a photo doesn't record its own offset.
@@ -62,7 +68,7 @@ const readConfig = (raceNumber: number, slug: string): PhotographerConfig => {
 
   if (!config) {
     console.warn(`[gallery] ${where} is missing; using "${nameFromSlug(slug)}" and adjustMinutes 0.`);
-    return { photographerName: nameFromSlug(slug), adjustMinutes: 0 };
+    return { photographerName: nameFromSlug(slug), adjustMinutes: 0, captions: {} };
   }
 
   if (config.photographerName !== undefined && (typeof config.photographerName !== "string" || config.photographerName.trim() === "")) {
@@ -73,9 +79,31 @@ const readConfig = (raceNumber: number, slug: string): PhotographerConfig => {
     throw new Error(`${where}: "adjustMinutes" must be a number (minutes to add to this camera's times; negative to subtract).`);
   }
 
+  const captions = config.captions ?? {};
+
+  if (typeof captions !== "object" || captions === null || Array.isArray(captions)) {
+    throw new Error(`${where}: "captions" must be an object of file name → caption, e.g. { "2026-mace-35.webp": "Podium" }.`);
+  }
+
+  const filesInFolder = new Set(
+    Object.keys(photoModules)
+      .filter((modulePath) => modulePath.startsWith(`../pages/archive/stupor-bowl-${raceNumber}/gallery/${slug}/`))
+      .map((modulePath) => path.basename(modulePath)),
+  );
+
+  for (const [fileName, caption] of Object.entries(captions)) {
+    if (typeof caption !== "string" || caption.trim() === "") {
+      throw new Error(`${where}: the caption for "${fileName}" must be a non-empty string.`);
+    }
+    if (!filesInFolder.has(fileName)) {
+      throw new Error(`${where}: there's a caption for "${fileName}", but no photo with that name in the folder.`);
+    }
+  }
+
   return {
     photographerName: config.photographerName?.trim() || nameFromSlug(slug),
     adjustMinutes: config.adjustMinutes ?? 0,
+    captions: Object.fromEntries(Object.entries(captions).map(([fileName, caption]) => [fileName, caption.trim()])),
   };
 };
 
@@ -145,6 +173,7 @@ const loadAllPhotos = async () => {
       fileName,
       photographerSlug: slug,
       photographerName: config.photographerName,
+      caption: config.captions[fileName],
       takenAt: new Date(takenAt.getTime() + config.adjustMinutes * 60_000),
       latitude: coordinate(exif?.latitude),
       longitude: coordinate(exif?.longitude),
