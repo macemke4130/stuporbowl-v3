@@ -2,8 +2,9 @@
 // Race-day weather for an archive race page, as a grid of tiles. ArchiveRaceLayout renders it under the top
 // ArchiveNavigation; it renders nothing for races without a `weather` line in src/data/races.ts.
 //
-// The data is one day's row from the National Weather Service F6 climate summary (preliminary monthly climate data)
-// for Twin Cities MN, pasted as is. F6 values are imperial (°F, inches, mph); a switch shows them in metric.
+// The data is one day's row from the National Weather Service's climate data for Twin Cities MN, pasted as is: the F6
+// climate summary for recent races, or the older 8-column daily summary (see below). Values are imperial (°F, inches,
+// mph); a switch shows them in metric. Tiles for measurements a format doesn't have are left out.
 import { races, raceYear } from "../data/races";
 
 interface Props {
@@ -40,14 +41,50 @@ const race = races.find((entry) => entry.number === raceNumber);
 //
 // "M" means missing and "T" means a trace (more than zero but too little to measure). WX is often blank, so a row
 // has 18 or 19 columns; the peak gust is always the second-to-last.
+//
+// Older races (e.g. 1998) only have the 8-column daily summary:
+//
+//   Date     day of the month
+//   High     high temperature, °F
+//   Low      low temperature, °F
+//   Mean     average temperature, °F
+//   HDD      heating degree days                                (not shown)
+//   CDD      cooling degree days                                (not shown)
+//   Precip.  precipitation, inches of water
+//   Snow     new snowfall, inches
+//
+// e.g. "24 27 14 21 44 0 T T". It has no snow depth, wind or sky, so those tiles don't appear.
+// The format is told apart by the number of columns.
 
 type Reading = number | "missing" | "trace";
 
-const parseWeatherRow = (row: string) => {
-  const columns = row.trim().split(/\s+/);
+/** One race day's weather. A field is undefined when the row's format doesn't include it. */
+interface Weather {
+  day: Reading;
+  high: Reading;
+  low: Reading;
+  average: Reading;
+  precipitation: Reading;
+  snowfall: Reading;
+  snowDepth?: Reading;
+  averageWind?: Reading;
+  maximumWind?: Reading;
+  maximumWindDirection?: Reading;
+  sunshinePercent?: Reading;
+  skyCoverTenths?: Reading;
+  peakGust?: Reading;
+}
 
-  if (columns.length < 18 || columns.length > 19) {
-    throw new Error(`Stupor Bowl ${raceNumber}: the weather line should have 18 or 19 columns (the F6 row), but has ${columns.length}: "${row}"`);
+const parseWeatherRow = (row: string): Weather => {
+  const columns = row.trim().split(/\s+/);
+  const isF6 = columns.length === 18 || columns.length === 19;
+  const isDailySummary = columns.length === 8;
+
+  if (!isF6 && !isDailySummary) {
+    throw new Error(
+      `Stupor Bowl ${raceNumber}: the weather line should be an F6 row (18 or 19 columns) or an older daily summary row ` +
+        `(8 columns: Date High Low Mean HDD CDD Precip. Snow), but has ${columns.length}: "${row}"`,
+    );
   }
 
   const read = (index: number, name: string): Reading => {
@@ -60,6 +97,17 @@ const parseWeatherRow = (row: string) => {
     }
     return number;
   };
+
+  if (isDailySummary) {
+    return {
+      day: read(0, "Date"),
+      high: read(1, "High"),
+      low: read(2, "Low"),
+      average: read(3, "Mean"),
+      precipitation: read(6, "Precip."),
+      snowfall: read(7, "Snow"),
+    };
+  }
 
   return {
     day: read(0, "DY"),
@@ -138,6 +186,9 @@ interface Tile {
   detail?: Value;
 }
 
+// A tile only when the row's format has that measurement (undefined = not in the format; "missing" = an M).
+const tile = (reading: Reading | undefined, make: (reading: Reading) => Tile): Tile[] => (reading === undefined ? [] : [make(reading)]);
+
 const tiles: Tile[] = weather
   ? [
       { label: "High Temperature", value: temperature(weather.high) },
@@ -145,24 +196,22 @@ const tiles: Tile[] = weather
       { label: "Average Temperature", value: temperature(weather.average) },
       { label: "Precipitation", value: precipitation(weather.precipitation) },
       { label: "New Snowfall", value: snow(weather.snowfall, 1) },
-      { label: "Snow Depth", value: snow(weather.snowDepth, 0) },
-      { label: "Average Wind", value: speed(weather.averageWind) },
-      {
+      ...tile(weather.snowDepth, (depth) => ({ label: "Snow Depth", value: snow(depth, 0) })),
+      ...tile(weather.averageWind, (wind) => ({ label: "Average Wind", value: speed(wind) })),
+      ...tile(weather.maximumWind, (wind) => ({
         label: "Maximum Wind",
-        value: speed(weather.maximumWind),
+        value: speed(wind),
         detail:
           typeof weather.peakGust === "number"
             ? (({ imperial, metric }) => ({ imperial: `Gusts to ${imperial}`, metric: `Gusts to ${metric}` }))(speed(weather.peakGust))
             : undefined,
-      },
-      { label: "Wind Direction", value: same(compassName(weather.maximumWindDirection)) },
-      typeof weather.skyCoverTenths === "number"
-        ? {
-            label: "Sky",
-            value: same(skyName(weather.skyCoverTenths * 10)),
-            detail: same(`${weather.skyCoverTenths * 10}% cloud cover`),
-          }
-        : { label: "Sky", value: same(notRecorded) },
+      })),
+      ...tile(weather.maximumWindDirection, (degrees) => ({ label: "Wind Direction", value: same(compassName(degrees)) })),
+      ...tile(weather.skyCoverTenths, (tenths) =>
+        typeof tenths === "number"
+          ? { label: "Sky", value: same(skyName(tenths * 10)), detail: same(`${tenths * 10}% cloud cover`) }
+          : { label: "Sky", value: same(notRecorded) },
+      ),
       // Many stations no longer measure sunshine, so this tile only appears when it was recorded.
       ...(typeof weather.sunshinePercent === "number"
         ? [{ label: "Sunshine", value: same(`${weather.sunshinePercent}%`), detail: same("of possible sunshine") }]
