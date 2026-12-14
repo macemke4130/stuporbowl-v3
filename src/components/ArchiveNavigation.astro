@@ -1,6 +1,7 @@
 ---
-// Previous / next race links plus the races around the current one. Rendered at the top and bottom of
-// every race page by ArchiveRaceLayout.
+// Previous / next race links plus every race, in a row that's 7 numbers wide and scrolls sideways. A script centres
+// the current race in the row on load (without JavaScript the row starts at the first race). Rendered at the top and
+// bottom of every race page by ArchiveRaceLayout.
 import { racePages } from "../data/racePages";
 
 interface Props {
@@ -17,12 +18,6 @@ if (currentIndex === -1) {
 
 const previousRace = racePages[currentIndex - 1];
 const nextRace = racePages[currentIndex + 1];
-
-// The current race plus up to 6 others, normally 3 on each side. Near the first or last race the window
-// shifts so there are still 6 others, which keeps the navigation the same width on every page.
-const windowSize = 7;
-const windowStart = Math.max(0, Math.min(currentIndex - 3, racePages.length - windowSize));
-const raceWindow = racePages.slice(windowStart, windowStart + windowSize);
 ---
 
 <!-- Full-width band; the nav inside keeps its own max-inline-size so Previous/Next line up with the site header. -->
@@ -41,7 +36,7 @@ const raceWindow = racePages.slice(windowStart, windowStart + windowSize);
     </div>
 
     <ol class="archive-navigation-races">
-      {raceWindow.map((race) =>
+      {racePages.map((race) =>
         race.number === raceNumber ? (
           <li>
             {/* Screen readers ignore aria-current on a plain span, so the hidden text says it too. */}
@@ -74,6 +69,15 @@ const raceWindow = racePages.slice(windowStart, windowStart + windowSize);
     </div>
   </nav>
 </div>
+
+<script>
+  // Bundled, not inline: the component renders twice per page, and Astro includes this once.
+  // Centre the current race in each scrolling row, scrolling only the row (never the page).
+  for (const races of document.querySelectorAll<HTMLElement>(".archive-navigation-races")) {
+    const current = races.querySelector<HTMLElement>(".archive-navigation-current")?.closest("li");
+    if (current) races.scrollLeft = current.offsetLeft - races.offsetLeft - (races.clientWidth - current.offsetWidth) / 2;
+  }
+</script>
 
 <style>
   @layer components {
@@ -110,23 +114,37 @@ const raceWindow = racePages.slice(windowStart, windowStart + windowSize);
       cursor: not-allowed;
     }
 
+    /* Every race, 7 numbers wide, scrolling sideways. The padding keeps focus rings from being clipped. */
     .archive-navigation-races {
+      --race-size: 2.2rem;
+      --race-gap: 0.5rem;
+      --races-visible: 7;
+
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--race-gap);
+      box-sizing: content-box;
+      inline-size: calc(var(--races-visible) * var(--race-size) + (var(--races-visible) - 1) * var(--race-gap));
+      max-inline-size: 100%;
       margin: 0;
-      padding: 0;
+      padding: 0.375rem;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: 0.375rem;
+      scrollbar-width: thin;
       list-style: none;
 
       /* Undo the global list spacing (`:where(li:has(+ li))` in Layout), which would push all but the last number up. */
       li {
+        flex: none;
         margin-block: 0;
+        scroll-snap-align: start;
       }
 
       a,
       .archive-navigation-current {
         display: block;
-        min-inline-size: 2.2rem;
+        inline-size: var(--race-size);
         padding-block: 0.25rem;
         text-align: center;
       }

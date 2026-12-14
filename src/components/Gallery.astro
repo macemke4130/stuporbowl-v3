@@ -3,7 +3,7 @@
 // taken, across every photographer. Photos come from getGalleryPhotos() in src/data/gallery.ts.
 //
 // The large photos sit in a horizontal scroll-snap track, so swiping, trackpads and arrow keys work natively and
-// it works without JavaScript (thumbnails are links to each slide). The script adds Previous / Next, keeps the
+// it works without JavaScript (thumbnails are links to each slide). The script adds the chevron buttons, keeps the
 // current thumbnail marked, and makes the track bounce instead of looping when there's nothing further to go to.
 // After the last photo, a final slide asks people to email in their own photos. Captions come from each
 // photographer's config.json (see src/data/gallery.ts).
@@ -40,6 +40,7 @@ const slides = photos.map((photo, index) => {
     <h2 id="gallery-title">Submitted Photos</h2>
     <p class="gallery-subheading">Photos taken in chronological order on race day</p>
 
+    <div class="gallery-stage">
     <div class="gallery-track" tabindex="0" aria-label="Photos, scroll sideways">
       {slides.map(({ photo, time, id, alt }, index) => (
         <figure class="gallery-slide" id={id} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${photos.length}`}>
@@ -48,7 +49,7 @@ const slides = photos.map((photo, index) => {
             alt={alt}
             widths={widthsFor(photo)}
             sizes="(min-width: 992px) 70rem, 100vw"
-            loading={index === 0 ? "eager" : "lazy"}
+            loading="lazy"
             decoding="async"
           />
           <figcaption>
@@ -73,16 +74,19 @@ const slides = photos.map((photo, index) => {
       </div>
     </div>
 
-    <div class="gallery-controls" hidden>
-      <button type="button" class="gallery-previous">
-        <span aria-hidden="true">←</span> Previous
+      <!-- Chevrons over the photo's left and right edges; hidden until the script runs, and on phones (swipe instead). -->
+      <button type="button" class="gallery-arrow gallery-previous" aria-label="Previous photo" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
+      <button type="button" class="gallery-arrow gallery-next" aria-label="Next photo" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
+    </div>
+
+    <div class="gallery-controls" hidden>
       <span class="gallery-position" aria-live="polite">
         Photo 1 of {photos.length}
       </span>
-      <button type="button" class="gallery-next">
-        Next <span aria-hidden="true">→</span>
-      </button>
     </div>
 
     <ol class="gallery-thumbnails" id="gallery-thumbnails" aria-label="Thumbnails">
@@ -150,6 +154,8 @@ const slides = photos.map((photo, index) => {
         let currentIndex = 0;
 
         controls.hidden = false;
+        previousButton.hidden = false;
+        nextButton.hidden = false;
 
         // "Show all" only appears when the row of thumbnails overflows. Once expanded it stays,
         // so it can always be collapsed again.
@@ -359,10 +365,59 @@ const slides = photos.map((photo, index) => {
       font-weight: bold;
     }
 
+    /* Holds the track and the chevrons. A size container, so the chevrons can be centred on the photo (which is
+       min(width × 3/4, 75vh) tall, like the img rule) rather than on the photo plus its caption. */
+    .gallery-stage {
+      position: relative;
+      container-type: inline-size;
+    }
+
+    .gallery-arrow {
+      position: absolute;
+      inset-block-start: calc(min(100cqi * 0.75, 75vh) / 2);
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      padding: 0;
+      border-radius: 50%;
+      translate: 0 -50%;
+      color: #fff;
+      background: color-mix(in srgb, #000 55%, transparent);
+      box-shadow: 0 1px 4px color-mix(in srgb, #000 40%, transparent);
+
+      &:hover {
+        background: color-mix(in srgb, #000 75%, transparent);
+      }
+
+      &[hidden] {
+        display: none;
+      }
+
+      svg {
+        inline-size: 1.5rem;
+        block-size: 1.5rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+    }
+
+    .gallery-previous {
+      inset-inline-start: 0.75rem;
+    }
+
+    .gallery-next {
+      inset-inline-end: 0.75rem;
+    }
+
     .gallery-controls {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 0.5rem;
       margin-block-start: 0.5rem;
 
@@ -498,13 +553,8 @@ const slides = photos.map((photo, index) => {
         padding-block-end: 0.75rem;
       }
 
-      /* Swiping replaces Previous / Next on phones; the position stays, centred. */
-      .gallery-controls {
-        justify-content: center;
-      }
-
-      .gallery-previous,
-      .gallery-next {
+      /* Swiping replaces the chevrons on phones. */
+      .gallery-arrow {
         display: none;
       }
 

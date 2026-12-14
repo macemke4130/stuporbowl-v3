@@ -39,7 +39,7 @@ export const races: Race[] = [
   { number: 23, date: "February 1, 2020" },
   { number: 24, date: "February 11, 2023", title: "Stupor Bowl Lite" },
   { number: 25, date: "February 10, 2024" },
-  { number: 26, date: "February 8, 2025" },
+  { number: 26, date: "February 8, 2025", weather: "8 22 4 13 -5 52 0 0.14 3.3 1 10.6 20 320 M M 8 18 24 320" },
   { number: 27, date: "February 7, 2026", weather: "7 25 12 19 1 46 0 0.00 0.0 1 11.1 21 130 M M 6 28 140" },
 ];
 
