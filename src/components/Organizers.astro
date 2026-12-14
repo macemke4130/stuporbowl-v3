@@ -1,29 +1,107 @@
 ---
-type Organizer = {
-  name: string;
-};
+// A race's organizers as small cards (like the WeatherConditions tiles): an optional round headshot, the name, and an
+// optional title. Data from src/pages/archive/stupor-bowl-<number>/_organizers.ts through getOrganizers() in
+// src/data/organizers.ts. ArchiveRaceLayout renders it after the full results; races without the file show nothing.
+import { Image } from "astro:assets";
+import { getOrganizers } from "../data/organizers";
 
-const { organizers } = Astro.props;
+interface Props {
+  raceNumber: number;
+  class?: string;
+}
+
+const organizers = getOrganizers(Astro.props.raceNumber);
 ---
 
-<section aria-labelledby="organizer-title" class:list={[Astro.props.class]}>
-  <h2 id="organizer-title">Race Organizers</h2>
-  <ul>
-    {
-      organizers.map((organizer: Organizer) => {
-        return <li>{organizer.name}</li>;
-      })
-    }
-  </ul>
-</section>
+{organizers.length > 0 && (
+  <section class:list={["organizers", Astro.props.class]} aria-labelledby="organizers-title">
+    <h2 id="organizers-title">Race Organizers</h2>
+
+    <ul class="organizer-cards">
+      {organizers.map(({ name, title, image }) => (
+        <li class="organizer-card">
+          {image && <Image src={image} alt="" widths={[64, 128]} sizes="4rem" class="organizer-headshot" loading="lazy" decoding="async" />}
+          <div class="organizer-text">
+            <span class="organizer-name">{name}</span>
+            {title && <span class="organizer-title">{title}</span>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}
+
 <style>
   @layer components {
-    #organizer-title {
-      text-align: center;
+    .organizers {
+      margin-block: 2rem;
+
+      h2 {
+        margin-block: 0 1rem;
+        padding-inline: 0;
+        font-size: 2rem;
+        font-weight: bold;
+        text-align: center;
+      }
     }
-    ul {
-      max-inline-size: var(--article-inline-size);
-      margin-inline: auto;
+
+    /* A centred, wrapping row (not a grid, so a part-filled last row is centred too). Four cards fit per row on desktop. */
+    .organizer-cards {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .organizer-card {
+      flex: 0 1 14rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin: 0;
+      padding: 0.75rem;
+      border-radius: var(--round);
+      background: color-mix(in srgb, var(--site-text-color) 8%, var(--site-background-color));
+    }
+
+    /* The headshot is decorative (alt=""): the name next to it says who it is. */
+    .organizer-headshot {
+      flex: none;
+      inline-size: 4rem;
+      block-size: 4rem;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .organizer-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      min-inline-size: 0;
+    }
+
+    .organizer-name {
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
+
+    .organizer-title {
+      font-size: 0.8125rem;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+    }
+
+    @media (max-width: 991px) {
+      .organizers {
+        padding-inline: 1rem;
+      }
+
+      /* One full-width card per line on phones. */
+      .organizer-card {
+        flex-basis: 100%;
+      }
     }
   }
 </style>

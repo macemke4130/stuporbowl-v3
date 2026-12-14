@@ -1,0 +1,62 @@
+---
+// A race's sponsors as a centred, wrapping list of names. Data from src/pages/archive/stupor-bowl-<number>/_sponsors.ts
+// through getSponsors() in src/data/sponsors.ts. ArchiveRaceLayout renders it after the organizers; races without the
+// file show nothing.
+import { getSponsors } from "../data/sponsors";
+
+interface Props {
+  raceNumber: number;
+  class?: string;
+}
+
+const sponsors = getSponsors(Astro.props.raceNumber);
+---
+
+{sponsors.length > 0 && (
+  <section class:list={["sponsors", Astro.props.class]} aria-labelledby="sponsors-title">
+    <h2 id="sponsors-title">Sponsors</h2>
+    <ul class="sponsor-list">
+      {sponsors.map((sponsor) => <li>{sponsor}</li>)}
+    </ul>
+  </section>
+)}
+
+<style>
+  @layer components {
+    .sponsors {
+      margin-block: 2rem;
+
+      h2 {
+        margin-block: 0 1rem;
+        padding-inline: 0;
+        font-size: 2rem;
+        font-weight: bold;
+        text-align: center;
+      }
+    }
+
+    .sponsor-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        margin: 0;
+        padding: 0.25rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.875rem;
+        background: color-mix(in srgb, var(--site-text-color) 8%, var(--site-background-color));
+      }
+    }
+
+    @media (max-width: 991px) {
+      .sponsors {
+        padding-inline: 1rem;
+      }
+    }
+  }
+</style>
