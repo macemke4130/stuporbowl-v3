@@ -19,7 +19,7 @@ export const podiums: Podium[] = [
         name: "Risa Hustad",
         note: "DQ",
         footnote:
-          "Risa was DQ'd after the race because a checkpoint worker stamped their manifest in the wrong spot. Risa completed the manifest and confessed this to the organizers. The next day the organizers decided to mark them DQ'd.",
+          "Risa was awarded 1st place on the podiums but DQ'd after the race because a checkpoint worker stamped their manifest in the wrong spot. Risa completed the manifest and confessed this to the organizers. The next day the organizers decided to mark them DQ'd.",
       },
       { place: 1, name: "Lee Penn" },
       { place: 2, name: "Ashley Regan" },

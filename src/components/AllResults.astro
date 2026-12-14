@@ -1,0 +1,110 @@
+---
+// A race's full results, for now just an HTML table passed in from the race page:
+//
+//   <AllResults slot="results">
+//     <table>
+//       <thead><tr><th>Place</th><th>Name</th><th>Time</th></tr></thead>
+//       <tbody><tr><td>1</td><td>Jane Doe</td><td>1:42:10</td></tr></tbody>
+//     </table>
+//   </AllResults>
+//
+// slot="results" makes ArchiveRaceLayout place it right after the podiums. The table is styled like the podium tables
+// and scrolls inside its own box, at most 60% of the viewport tall, and sideways when it's wider than the page (the box
+// takes keyboard focus so it can be scrolled without a mouse). The header row stays in view while it scrolls.
+// Note that a pasted table can't contain { or } as text in an .astro file; write {"{"}.
+interface Props {
+  /** Defaults to "All Results". */
+  title?: string;
+  class?: string;
+}
+
+const { title = "All Results" } = Astro.props;
+---
+
+<section class:list={["all-results", Astro.props.class]} aria-labelledby="all-results-title">
+  <h2 id="all-results-title">{title}</h2>
+  <div class="all-results-scroll" tabindex="0" role="region" aria-labelledby="all-results-title">
+    <slot />
+  </div>
+</section>
+
+<style>
+  @layer components {
+    .all-results {
+      margin-block: 2rem;
+
+      h2 {
+        margin-block: 0 1rem;
+        padding-inline: 0;
+        font-size: 2rem;
+        font-weight: bold;
+      }
+    }
+
+    .all-results-scroll {
+      --all-results-background: color-mix(in srgb, var(--site-text-color) 8%, var(--site-background-color));
+
+      max-block-size: 60vh;
+      overflow: auto;
+      border-radius: var(--round);
+      background: var(--all-results-background);
+
+      &:focus-visible {
+        outline-offset: 2px;
+      }
+    }
+
+    /* The table comes from the page, so these rules reach into the slot with :global(). */
+    .all-results-scroll :global(table) {
+      inline-size: 100%;
+      border-collapse: collapse;
+      font-size: 0.9375rem;
+    }
+
+    .all-results-scroll :global(caption) {
+      padding: 0.75rem 0.75rem 0.25rem;
+      text-align: start;
+      font-size: 1.125rem;
+      font-weight: bold;
+    }
+
+    .all-results-scroll :global(:is(th, td)) {
+      padding: 0.5rem 0.75rem;
+      text-align: start;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+
+    /* The top row sticks to the top of the box: the <thead>'s first row, or, for a table without a <thead> (pasted
+       tables often have none), the table's first row. It needs a solid background so rows don't show through, and its
+       bottom line is a shadow: with border-collapse a border belongs to the table and would scroll away. */
+    .all-results-scroll
+      :global(
+        :is(thead > tr:first-child, table:not(:has(thead)) > tbody:first-of-type > tr:first-child) > :is(th, td)
+      ) {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      font-size: 0.8125rem;
+      font-weight: normal;
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+      background: var(--all-results-background);
+      box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--site-text-color) 20%, transparent);
+    }
+
+    /* Subtle zebra striping on the body rows. */
+    .all-results-scroll :global(tbody > tr:nth-child(even)) {
+      background: color-mix(in srgb, var(--site-text-color) 4%, transparent);
+    }
+
+    .all-results-scroll :global(tr + tr) {
+      border-block-start: 1px solid color-mix(in srgb, var(--site-text-color) 10%, transparent);
+    }
+
+    @media (max-width: 991px) {
+      .all-results {
+        padding-inline: 1rem;
+      }
+    }
+  }
+</style>

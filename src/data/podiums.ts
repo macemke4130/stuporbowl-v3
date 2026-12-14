@@ -21,7 +21,8 @@
 //
 // The title defaults to "<raceType> Race: <category>" (e.g. "Stupor Race: Women"); special podiums need their own title.
 // Tables are shown Stupor podiums first, then Speed, then everything else, each group in the order written.
-// Names are written however each racer prefers. Notes ("Tie", a disqualification, ...) get their own column, which only
+// Names are written however each racer prefers. A racer who doesn't want their name published gets name: "redacted",
+// which shows as a solid bar (and "Name redacted" to screen readers). Notes ("Tie", a disqualification, ...) get their own column, which only
 // appears in a table if one of its places has a note.
 // A footnote is a longer explanation (plain text): its place's Note cell gets a superscript number linking to it, and the
 // explanations are listed under the last table as "Notes", numbered 1, 2, 3 across the whole page in display order.
@@ -35,7 +36,7 @@ export type RaceCategory = (typeof raceCategories)[number];
 export interface PodiumPlace {
   /** 1 for 1st; 0 is allowed ("0th") and sorts first. Two places with the same number are a tie. */
   place: number;
-  /** As the racer prefers to be listed. */
+  /** As the racer prefers to be listed, or "redacted" to withhold it. */
   name: string;
   /** Short, shown in the Note column, e.g. "Tie", "DQ" or "See below". */
   note?: string;
@@ -55,6 +56,8 @@ export interface Podium {
 export interface ResolvedPlace {
   place: number;
   name: string;
+  /** The name was "redacted": show a bar instead. */
+  redacted: boolean;
   note?: string;
   footnoteNumber?: number;
 }
@@ -148,7 +151,8 @@ export const getPodiums = (raceNumber: number): { podiums: ResolvedPodium[]; foo
         .map((place, index) => ({ place, index }))
         .sort((a, b) => a.place.place - b.place.place || a.index - b.index)
         .map(({ place }) => {
-          const resolved: ResolvedPlace = { place: place.place, name: place.name.trim(), note: place.note?.trim() };
+          const name = place.name.trim();
+          const resolved: ResolvedPlace = { place: place.place, name, redacted: name.toLowerCase() === "redacted", note: place.note?.trim() };
           if (place.footnote) {
             resolved.footnoteNumber = footnotes.length + 1;
             footnotes.push({ number: resolved.footnoteNumber, text: place.footnote.trim() });

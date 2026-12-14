@@ -1,7 +1,8 @@
 ---
 // A race's podiums: one table per podium (Place, Name, and Note when any place in that table has one).
 // A place's footnote shows as a superscript number after its note, linking to the "Notes" list under the last table;
-// each footnote there has a link back, hidden until it's focused by keyboard.
+// each footnote there has a link back, hidden until it's focused by keyboard. A small script makes both jumps scroll
+// without putting #podium-note-N in the address (so shared links stay clean); without JavaScript they're plain anchors.
 // The data comes from src/pages/archive/stupor-bowl-<number>/_podiums.ts through getPodiums() in src/data/podiums.ts.
 // ArchiveRaceLayout renders it before the page content; races without a _podiums.ts show nothing.
 import { getPodiums, ordinal } from "../data/podiums";
@@ -36,7 +37,13 @@ const { podiums, footnotes } = getPodiums(Astro.props.raceNumber);
               <tr>
                 <td class="podium-place">{ordinal(place.place)}</td>
                 <th scope="row" class="podium-name">
-                  {place.name}
+                  {place.redacted ? (
+                    <span class="podium-redacted">
+                      <span class="sr-only">Name redacted</span>
+                    </span>
+                  ) : (
+                    place.name
+                  )}
                 </th>
                 {podium.hasNotes && (
                   <td class="podium-note">
@@ -79,6 +86,36 @@ const { podiums, footnotes } = getPodiums(Astro.props.raceNumber);
     )}
   </section>
 )}
+
+{
+  /* Only pages with footnotes get the script. */
+  footnotes.length > 0 && (
+    <script is:inline>
+      // A block keeps these names out of the shared global scope of inline scripts.
+      {
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+        // Footnote → explanation, and ↩ → back to the footnote: scroll there and move focus along, but leave the
+        // address alone (no #hash to end up in a shared link, no extra history entries).
+        document.querySelectorAll(".podium-footnote-ref, .podium-footnote-back").forEach((link) => {
+          link.addEventListener("click", (event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+
+            const target = document.getElementById(link.getAttribute("href").slice(1));
+            if (!target) return;
+
+            event.preventDefault();
+            target.scrollIntoView({ block: "center", behavior: reducedMotion.matches ? "auto" : "smooth" });
+
+            // Into the list: focus its ↩ link, so keyboard users can go straight back. Back up: focus the superscript.
+            const focusTarget = target.matches("li") ? target.querySelector(".podium-footnote-back") : target;
+            focusTarget?.focus({ preventScroll: true });
+          });
+        });
+      }
+    </script>
+  )
+}
 
 <style>
   @layer components {
@@ -144,6 +181,15 @@ const { podiums, footnotes } = getPodiums(Astro.props.raceNumber);
       font-weight: bold;
     }
 
+    /* A withheld name: a solid white bar, 12 characters wide, sitting on the text line. */
+    .podium-redacted {
+      display: inline-block;
+      inline-size: 12ch;
+      block-size: 1em;
+      vertical-align: -0.125em;
+      background: #fff;
+    }
+
     .podium-note {
       font-size: 0.875rem;
       color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
@@ -185,15 +231,10 @@ const { podiums, footnotes } = getPodiums(Astro.props.raceNumber);
         color: color-mix(in srgb, var(--site-text-color) 80%, transparent);
       }
 
-      /* The note a superscript just jumped to. */
-      li:target {
-        color: var(--site-text-color);
-        background: color-mix(in srgb, var(--site-text-color) 10%, transparent);
-      }
     }
 
-    /* The link back to the table: for keyboard and screen reader users, so it's only visible while focused. */
-    .podium-footnote-back:not(:focus) {
+    /* The link back to the table: for keyboard and screen reader users, so it's only visible while focused by keyboard. */
+    .podium-footnote-back:not(:focus-visible) {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
