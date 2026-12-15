@@ -187,9 +187,17 @@ const slides = photos.map((photo, index) => {
           else goTo(target);
         };
 
+        // Analytics: record the photo people stop on, not every slide a long jump scrolls past.
+        let trackTimer;
+        const trackPhoto = (index) => {
+          clearTimeout(trackTimer);
+          trackTimer = setTimeout(() => trackEvent("gallery-photo", index < photoCount ? `photo ${index + 1}` : "send yours"), 1000);
+        };
+
         const setCurrent = (index) => {
           if (index === currentIndex) return;
           currentIndex = index;
+          trackPhoto(index);
           position.textContent = index < photoCount ? `Photo ${index + 1} of ${photoCount}` : "Send yours";
 
           thumbnails.forEach((thumbnail, i) => {
@@ -240,6 +248,7 @@ const slides = photos.map((photo, index) => {
           const label = showAll ? "Show thumbnails in a row" : "Show all thumbnails";
           showAllButton.setAttribute("aria-label", label);
           showAllButton.title = label;
+          trackEvent("gallery-thumbnails", showAll ? "show all" : "show in row");
           updateShowAll();
           // If collapsing hid the button (the row fits now), keep keyboard focus nearby.
           if (showAllButton.hidden) thumbnails[currentIndex].focus();

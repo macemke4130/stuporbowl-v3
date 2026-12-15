@@ -1,0 +1,866 @@
+---
+// Site analytics, from analytics.js: GET /api/analytics/summary and /journeys (read-analytics permission),
+// and POST /api/analytics/remove-oldest (admins only). Times are shown in Central time.
+import PrivateRoute from "../../components/privateRoute.astro";
+import Layout from "../../layouts/Layout.astro";
+import TextHero from "../../components/TextHero.astro";
+import Dialog from "../../components/Dialog.astro";
+import FormMessage from "../../components/FormMessage.astro";
+
+const ranges = [
+  [7, "7 days"],
+  [30, "30 days"],
+  [90, "90 days"],
+  [365, "1 year"],
+  [0, "All time"],
+];
+---
+
+<Layout contentWidth="feature">
+  <PrivateRoute>
+    <div id="analytics-page">
+      <TextHero>
+        <h1>Analytics</h1>
+      </TextHero>
+
+      <fieldset class="analytics-range">
+        <legend>Time range</legend>
+        {
+          ranges.map(([days, label]) => (
+            <label class="focus-label">
+              <input type="radio" name="analytics-range" value={days} checked={days === 30} />
+              {label}
+            </label>
+          ))
+        }
+      </fieldset>
+
+      <div class="analytics-download">
+        <button type="button" id="analytics-download-button" disabled>Download CSV</button>
+      </div>
+
+      <FormMessage id="analytics-message" />
+
+      <dl class="analytics-totals" aria-live="polite">
+        <div><dt>Unique visitors</dt><dd data-total="visitors">–</dd></div>
+        <div><dt>Visits</dt><dd data-total="visits">–</dd></div>
+        <div><dt>Page views</dt><dd data-total="pageViews">–</dd></div>
+        <div><dt>Interactions</dt><dd data-total="events">–</dd></div>
+      </dl>
+
+      <section aria-labelledby="analytics-daily-title">
+        <h2 id="analytics-daily-title">Unique visitors per day</h2>
+        <div class="analytics-chart" role="img" aria-labelledby="analytics-daily-title analytics-chart-summary">
+          <p id="analytics-chart-summary" class="analytics-empty">Loading…</p>
+        </div>
+        <div class="analytics-tooltip" hidden></div>
+        <details class="analytics-chart-table">
+          <summary>Show as a table</summary>
+          <div class="analytics-table-scroll">
+            <table>
+              <thead><tr><th scope="col">Day</th><th scope="col">Unique visitors</th><th scope="col">Page views</th></tr></thead>
+              <tbody id="analytics-daily-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <div class="analytics-grid">
+        <section aria-labelledby="analytics-pages-title">
+          <h2 id="analytics-pages-title">Top pages</h2>
+          <div class="analytics-table-scroll">
+            <table>
+              <thead><tr><th scope="col">Page</th><th scope="col">Views</th><th scope="col">Visitors</th></tr></thead>
+              <tbody id="analytics-pages"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="analytics-referrers-title">
+          <h2 id="analytics-referrers-title">Referring sites</h2>
+          <div class="analytics-table-scroll">
+            <table>
+              <thead><tr><th scope="col">Site</th><th scope="col">Visitors</th><th scope="col">Views</th></tr></thead>
+              <tbody id="analytics-referrers"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="analytics-devices-title">
+          <h2 id="analytics-devices-title">Mobile and desktop</h2>
+          <div class="analytics-table-scroll">
+            <table>
+              <thead><tr><th scope="col">Device</th><th scope="col">Visitors</th><th scope="col">Share</th></tr></thead>
+              <tbody id="analytics-devices"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="analytics-events-title">
+          <h2 id="analytics-events-title">Interactions</h2>
+          <div class="analytics-table-scroll">
+            <table>
+              <thead><tr><th scope="col">Event</th><th scope="col">Race</th><th scope="col">Count</th><th scope="col">Visitors</th></tr></thead>
+              <tbody id="analytics-events"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section aria-labelledby="analytics-journeys-title" class="analytics-journeys">
+        <h2 id="analytics-journeys-title" tabindex="-1">Recent visits</h2>
+        <p class="analytics-journeys-filter" hidden>
+          Showing every visit by one visitor. <button type="button" class="link" id="analytics-all-visitors">Show all recent visits</button>
+        </p>
+        <ol id="analytics-journeys"></ol>
+      </section>
+
+      <section aria-labelledby="analytics-storage-title" class="analytics-storage">
+        <h2 id="analytics-storage-title">Stored data</h2>
+        <p id="analytics-storage-summary">–</p>
+        <button type="button" id="analytics-remove-button" class="admin-only" disabled>Remove 6 months of oldest data</button>
+      </section>
+
+      <Dialog id="analytics-remove-dialog" class="analytics-remove-dialog" aria-labelledby="analytics-remove-title" closedby="any">
+        <h2 id="analytics-remove-title">Remove the oldest six months?</h2>
+        <p id="analytics-remove-description"></p>
+        <p>This can't be undone.</p>
+        <div class="dialog-buttons">
+          <button type="button" id="analytics-remove-cancel" autofocus>Cancel</button>
+          <button type="button" id="analytics-remove-confirm">Remove data</button>
+        </div>
+      </Dialog>
+    </div>
+  </PrivateRoute>
+</Layout>
+
+<script is:inline>
+  {
+    const page = document.querySelector("#analytics-page");
+    const message = document.querySelector("#analytics-message");
+    const chart = page.querySelector(".analytics-chart");
+    const tooltip = page.querySelector(".analytics-tooltip");
+    const journeysList = page.querySelector("#analytics-journeys");
+    const journeysFilter = page.querySelector(".analytics-journeys-filter");
+    const removeButton = page.querySelector("#analytics-remove-button");
+    const removeDialog = page.querySelector("#analytics-remove-dialog");
+    const removeDescription = page.querySelector("#analytics-remove-description");
+    const svgNamespace = "http://www.w3.org/2000/svg";
+
+    let days = 30;
+    let visitorFilter = null;
+    let oldest = null;
+    // What's on screen, kept for the CSV download.
+    let shownSummary = null;
+    let shownDaily = [];
+    let shownJourneys = null;
+
+    const numberFormat = new Intl.NumberFormat("en-US");
+    const centralTime = { timeZone: "America/Chicago" };
+    const formatDate = (iso) => new Date(iso).toLocaleDateString("en-US", { ...centralTime, month: "short", day: "numeric", year: "numeric" });
+    const formatTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { ...centralTime, hour: "numeric", minute: "2-digit" });
+    // Days from the API are plain YYYY-MM-DD dates (already Central); read them as UTC so they don't shift.
+    const formatDay = (day, options = { month: "short", day: "numeric" }) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
+
+    const showMessage = (state, text) => {
+      message.dataset.state = state;
+      message.replaceChildren(text);
+    };
+
+    const clearMessage = () => {
+      delete message.dataset.state;
+      message.replaceChildren();
+    };
+
+    // Fills a tbody. cells are plain text or numbers, always set with textContent.
+    const fillRows = (tbody, rows, columnCount, emptyText) => {
+      if (rows.length === 0) {
+        const row = tbody.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = columnCount;
+        cell.className = "analytics-empty";
+        cell.textContent = emptyText;
+        tbody.replaceChildren(row);
+        return;
+      }
+
+      tbody.replaceChildren(
+        ...rows.map((cells) => {
+          const row = document.createElement("tr");
+          for (const value of cells) {
+            const cell = row.insertCell();
+            cell.textContent = typeof value === "number" ? numberFormat.format(value) : value;
+            if (typeof value === "number") cell.className = "analytics-number";
+          }
+          return row;
+        }),
+      );
+    };
+
+    // Every day in the range, including days with no visitors, so gaps show as gaps.
+    const fillDays = (daily) => {
+      if (daily.length === 0) return [];
+      const byDay = new Map(daily.map((row) => [row.day, row]));
+      const first = new Date(`${daily[0].day}T00:00:00Z`);
+      const last = new Date(`${daily.at(-1).day}T00:00:00Z`);
+      const allDays = [];
+      for (let date = first; date <= last; date = new Date(date.getTime() + 86400000)) {
+        const day = date.toISOString().slice(0, 10);
+        allDays.push(byDay.get(day) ?? { day, visitors: 0, pageViews: 0 });
+      }
+      return allDays;
+    };
+
+    const svgElement = (name, attributes) => {
+      const element = document.createElementNS(svgNamespace, name);
+      for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+      return element;
+    };
+
+    // A bar per day; the bars have rounded tops on a shared baseline. Hovering or focusing a bar shows its numbers.
+    let chartDays = null;
+    const drawChart = (daily) => {
+      chartDays = daily;
+      const summary = document.createElement("p");
+      summary.id = "analytics-chart-summary";
+      summary.className = "analytics-empty";
+
+      if (daily.length === 0) {
+        summary.textContent = "No visits in this range.";
+        chart.replaceChildren(summary);
+        return;
+      }
+
+      const busiest = daily.reduce((best, row) => (row.visitors > best.visitors ? row : best));
+      summary.className = "sr-only";
+      summary.textContent = `${daily.length} days. Busiest: ${formatDay(busiest.day)} with ${busiest.visitors} unique visitors. The table below has every day.`;
+
+      // Drawn at the box's real width, so text stays 12px on phones too. Redrawn when the box resizes.
+      const width = Math.max(chart.clientWidth, 280);
+      const height = 240;
+      const top = 16;
+      const bottom = 28;
+      const left = 40;
+      const plotWidth = width - left;
+      const plotHeight = height - top - bottom;
+      const max = Math.max(...daily.map((row) => row.visitors), 1);
+      const step = plotWidth / daily.length;
+      const gap = Math.min(2, step * 0.25);
+      const barWidth = Math.max(step - gap, 0.5);
+
+      const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true" });
+
+      // Recessive grid: the baseline, the top value and the middle.
+      for (const fraction of [0, 0.5, 1]) {
+        const y = top + plotHeight * (1 - fraction);
+        svg.append(svgElement("line", { x1: left, x2: width, y1: y, y2: y, class: fraction === 0 ? "analytics-baseline" : "analytics-grid-line" }));
+        const label = svgElement("text", { x: left - 6, y: y + 4, "text-anchor": "end", class: "analytics-axis" });
+        label.textContent = numberFormat.format(Math.round(max * fraction));
+        svg.append(label);
+      }
+
+      daily.forEach((row, index) => {
+        const barHeight = (row.visitors / max) * plotHeight;
+        const x = left + index * step + gap / 2;
+        const radius = Math.min(4, barWidth / 2, barHeight);
+        const y = top + plotHeight - barHeight;
+
+        // A path with only the top corners rounded, anchored to the baseline.
+        if (barHeight > 0) {
+          svg.append(
+            svgElement("path", {
+              class: "analytics-bar",
+              d: `M${x},${top + plotHeight} V${y + radius} Q${x},${y} ${x + radius},${y} H${x + barWidth - radius} Q${x + barWidth},${y} ${x + barWidth},${y + radius} V${top + plotHeight} Z`,
+            }),
+          );
+        }
+
+        // An invisible full-height target, wider than thin bars, for hover.
+        const target = svgElement("rect", { x: left + index * step, y: top, width: step, height: plotHeight, class: "analytics-hit" });
+        target.dataset.index = index;
+        svg.append(target);
+      });
+
+      // Day labels at the first, middle and last day.
+      const labelIndexes = [...new Set([0, Math.floor((daily.length - 1) / 2), daily.length - 1])];
+      for (const index of labelIndexes) {
+        const anchor = index === 0 ? "start" : index === daily.length - 1 ? "end" : "middle";
+        const x = anchor === "start" ? left : anchor === "end" ? width : left + (index + 0.5) * step;
+        const label = svgElement("text", { x, y: height - 8, "text-anchor": anchor, class: "analytics-axis" });
+        label.textContent = formatDay(daily[index].day);
+        svg.append(label);
+      }
+
+      svg.addEventListener("pointermove", (event) => {
+        const index = event.target.dataset?.index;
+        if (index === undefined) {
+          tooltip.hidden = true;
+          return;
+        }
+        const row = daily[index];
+        tooltip.replaceChildren(
+          Object.assign(document.createElement("strong"), { textContent: formatDay(row.day, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) }),
+          document.createElement("br"),
+          `${numberFormat.format(row.visitors)} unique visitors`,
+          document.createElement("br"),
+          `${numberFormat.format(row.pageViews)} page views`,
+        );
+        tooltip.hidden = false;
+        const chartBox = chart.getBoundingClientRect();
+        const x = Math.min(Math.max(event.clientX - chartBox.left, 0), chartBox.width - tooltip.offsetWidth);
+        tooltip.style.insetInlineStart = `${x}px`;
+        tooltip.style.insetBlockStart = `${chart.offsetTop - tooltip.offsetHeight - 4}px`;
+      });
+      svg.addEventListener("pointerleave", () => (tooltip.hidden = true));
+
+      chart.replaceChildren(summary, svg);
+    };
+
+    let lastChartWidth = 0;
+    new ResizeObserver(() => {
+      if (chartDays && chart.clientWidth !== lastChartWidth) {
+        lastChartWidth = chart.clientWidth;
+        drawChart(chartDays);
+      }
+    }).observe(chart);
+
+    const eventLabel = (event) => event.replaceAll("-", " ");
+
+    const loadSummary = async () => {
+      const response = await api(`analytics/summary?days=${days}`);
+
+      if (response?.status === 401) {
+        showMessage("error", "You need the read-analytics permission to see this page.");
+        return;
+      }
+      if (!response?.data) {
+        showMessage("error", "Couldn't load analytics. Try again in a moment.");
+        return;
+      }
+
+      clearMessage();
+      const data = response.data;
+      shownSummary = data;
+      page.querySelector("#analytics-download-button").disabled = false;
+
+      for (const element of page.querySelectorAll("[data-total]")) {
+        element.textContent = numberFormat.format(data.totals[element.dataset.total] ?? 0);
+      }
+
+      const daily = fillDays(data.daily);
+      shownDaily = daily;
+      drawChart(daily);
+      fillRows(
+        page.querySelector("#analytics-daily-rows"),
+        daily.map((row) => [formatDay(row.day, { weekday: "short", month: "short", day: "numeric", year: "numeric" }), row.visitors, row.pageViews]),
+        3,
+        "No visits in this range.",
+      );
+
+      fillRows(page.querySelector("#analytics-pages"), data.pages.map((row) => [row.path, row.pageViews, row.visitors]), 3, "No page views in this range.");
+      fillRows(page.querySelector("#analytics-referrers"), data.referrers.map((row) => [row.domain, row.visitors, row.pageViews]), 3, "No referrals in this range.");
+
+      const deviceTotal = data.devices.reduce((sum, row) => sum + row.visitors, 0);
+      fillRows(
+        page.querySelector("#analytics-devices"),
+        data.devices.map((row) => [row.device === "mobile" ? "Mobile" : "Desktop", row.visitors, `${Math.round((row.visitors / deviceTotal) * 100)}%`]),
+        3,
+        "No visitors in this range.",
+      );
+
+      fillRows(
+        page.querySelector("#analytics-events"),
+        data.events.map((row) => [eventLabel(row.event), row.raceNumber === null ? "–" : String(row.raceNumber), row.count, row.visitors]),
+        4,
+        "No interactions in this range.",
+      );
+
+      oldest = data.oldest;
+      page.querySelector("#analytics-storage-summary").textContent =
+        data.rowsStored === 0 ? "Nothing is stored yet." : `${numberFormat.format(data.rowsStored)} records, the oldest from ${formatDate(data.oldest)}.`;
+      removeButton.disabled = data.rowsStored === 0;
+    };
+
+    const describeEvent = (event) => {
+      if (event.event === "pageview") return event.path;
+      return event.detail ? `${eventLabel(event.event)}: ${event.detail}` : eventLabel(event.event);
+    };
+
+    const loadJourneys = async () => {
+      const query = visitorFilter ? `visitor=${visitorFilter}` : `days=${days}`;
+      const response = await api(`analytics/journeys?${query}`);
+      if (!response?.data) return;
+
+      shownJourneys = response.data;
+      journeysFilter.hidden = !visitorFilter;
+
+      if (response.data.sessions.length === 0) {
+        const item = document.createElement("li");
+        item.className = "analytics-empty";
+        item.textContent = "No visits in this range.";
+        journeysList.replaceChildren(item);
+        return;
+      }
+
+      journeysList.replaceChildren(
+        ...response.data.sessions.map((session) => {
+          const item = document.createElement("li");
+          item.className = "analytics-journey";
+
+          const heading = document.createElement("p");
+          heading.className = "analytics-journey-heading";
+          const details = [
+            `${formatDate(session.started)}, ${formatTime(session.started)}`,
+            session.device === "mobile" ? "Mobile" : "Desktop",
+            session.referrer ? `from ${session.referrer}` : null,
+          ].filter(Boolean);
+          heading.textContent = details.join(" · ") + " · ";
+
+          // Returning visitors link to all of their visits.
+          if (session.visitorVisits > 1 && !visitorFilter) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "link";
+            button.textContent = `returning visitor (${session.visitorVisits} visits)`;
+            button.addEventListener("click", () => {
+              visitorFilter = session.visitorId;
+              loadJourneys();
+              page.querySelector("#analytics-journeys-title").focus();
+            });
+            heading.append(button);
+          } else {
+            heading.append(session.visitorVisits > 1 ? `${session.visitorVisits} visits by this visitor` : "first visit");
+          }
+
+          const steps = document.createElement("ol");
+          steps.className = "analytics-journey-steps";
+          steps.replaceChildren(
+            ...session.events.map((event) => {
+              const step = document.createElement("li");
+              step.dataset.event = event.event === "pageview" ? "pageview" : "interaction";
+              const time = document.createElement("time");
+              time.dateTime = event.time;
+              time.textContent = formatTime(event.time);
+              step.append(time, " ", describeEvent(event));
+              return step;
+            }),
+          );
+
+          item.append(heading, steps);
+          return item;
+        }),
+      );
+    };
+
+    const load = () => Promise.all([loadSummary(), loadJourneys()]);
+
+    // CSV of everything on screen: one file, one block per section (a title row, a header row, the rows, a blank line).
+    // Times are Central, written as YYYY-MM-DD HH:MM so spreadsheets read them as dates.
+    const csvTime = (iso) => {
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat("en-US", { ...centralTime, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+          .formatToParts(new Date(iso))
+          .map((part) => [part.type, part.value]),
+      );
+      return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+    };
+
+    const csvCell = (value) => {
+      if (value === null || value === undefined) return "";
+      if (typeof value === "number") return String(value);
+      let text = String(value);
+      // Paths, referrers and details come from the public; stop a spreadsheet running them as formulas.
+      if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+      return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    };
+
+    const buildCsv = () => {
+      const lines = [];
+      const section = (title, header, rows) => {
+        lines.push(csvCell(title), header.map(csvCell).join(","));
+        for (const row of rows) lines.push(row.map(csvCell).join(","));
+        lines.push("");
+      };
+      const rangeLabel = page.querySelector(".analytics-range input:checked").parentElement.textContent.trim();
+      const totals = shownSummary.totals;
+
+      section("Stupor Bowl analytics", ["Range", "Downloaded"], [[rangeLabel, csvTime(new Date().toISOString())]]);
+      section("Totals", ["Unique visitors", "Visits", "Page views", "Interactions"], [[totals.visitors, totals.visits, totals.pageViews, totals.events]]);
+      section("Unique visitors per day", ["Day", "Unique visitors", "Page views"], shownDaily.map((row) => [row.day, row.visitors, row.pageViews]));
+      section("Top pages", ["Page", "Views", "Visitors"], shownSummary.pages.map((row) => [row.path, row.pageViews, row.visitors]));
+      section("Referring sites", ["Site", "Visitors", "Views"], shownSummary.referrers.map((row) => [row.domain, row.visitors, row.pageViews]));
+      section("Mobile and desktop", ["Device", "Visitors", "Page views"], shownSummary.devices.map((row) => [row.device === "mobile" ? "Mobile" : "Desktop", row.visitors, row.pageViews]));
+      section("Interactions", ["Event", "Race", "Count", "Visitors"], shownSummary.events.map((row) => [eventLabel(row.event), row.raceNumber, row.count, row.visitors]));
+
+      if (shownJourneys) {
+        const rows = [];
+        shownJourneys.sessions.forEach((session, index) => {
+          for (const event of session.events) {
+            rows.push([
+              index + 1,
+              csvTime(session.started),
+              session.device === "mobile" ? "Mobile" : "Desktop",
+              session.referrer,
+              session.visitorVisits,
+              csvTime(event.time),
+              event.event === "pageview" ? "page view" : eventLabel(event.event),
+              event.path,
+              event.detail,
+            ]);
+          }
+        });
+        section(
+          shownJourneys.visitor ? "Every visit by one visitor" : "Recent visits",
+          ["Visit", "Visit started", "Device", "Referring site", "Visits by this visitor", "Time", "Step", "Page", "Detail"],
+          rows,
+        );
+      }
+
+      return lines.join("\r\n");
+    };
+
+    page.querySelector("#analytics-download-button").addEventListener("click", () => {
+      if (!shownSummary) return;
+      // A byte order mark so Excel reads the file as UTF-8.
+      const blob = new Blob(["\ufeff", buildCsv()], { type: "text/csv;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      const range = days === 0 ? "all-time" : `${days}-days`;
+      link.download = `stuporbowl-analytics-${range}-${csvTime(new Date().toISOString()).slice(0, 10)}.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 0);
+    });
+
+    page.querySelector(".analytics-range").addEventListener("change", (event) => {
+      days = Number(event.target.value);
+      visitorFilter = null;
+      load();
+    });
+
+    page.querySelector("#analytics-all-visitors").addEventListener("click", () => {
+      visitorFilter = null;
+      loadJourneys();
+      page.querySelector("#analytics-journeys-title").focus();
+    });
+
+    removeButton.addEventListener("click", () => {
+      if (!oldest) return;
+      const until = new Date(oldest);
+      until.setMonth(until.getMonth() + 6);
+      removeDescription.textContent = `Every record from ${formatDate(oldest)} up to ${formatDate(until.toISOString())} will be deleted.`;
+      removeDialog.showModal();
+    });
+
+    page.querySelector("#analytics-remove-cancel").addEventListener("click", () => removeDialog.close());
+
+    page.querySelector("#analytics-remove-confirm").addEventListener("click", async () => {
+      removeDialog.close();
+      removeButton.disabled = true;
+      const response = await api("analytics/remove-oldest", "POST");
+
+      if (response?.status === 401) {
+        showMessage("error", "Only admins can remove data.");
+      } else if (!response?.data) {
+        showMessage("error", "Couldn't remove the data. Try again in a moment.");
+      } else {
+        showMessage("success", `Removed ${numberFormat.format(response.data.affectedRows)} records.`);
+      }
+
+      await load();
+    });
+
+    load();
+  }
+</script>
+
+<style>
+  @layer components {
+    #analytics-page {
+      padding-inline: 1rem;
+
+      h2 {
+        margin-block: 2rem 0.75rem;
+        padding-inline: 0;
+        font-size: 1.5rem;
+        font-weight: bold;
+      }
+
+      table {
+        inline-size: 100%;
+        border-collapse: collapse;
+        font-size: 0.9375rem;
+      }
+
+      th,
+      td {
+        padding: 0.375rem 0.5rem;
+        text-align: start;
+        border-block-end: 1px solid color-mix(in srgb, var(--site-text-color) 15%, transparent);
+      }
+
+      th {
+        font-weight: bold;
+      }
+
+      .analytics-number {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+      }
+
+      th:not(:first-child),
+      td:not(:first-child) {
+        text-align: end;
+      }
+    }
+
+    .analytics-empty {
+      color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+    }
+
+    .analytics-download {
+      display: flex;
+      justify-content: center;
+      margin-block: -0.5rem 1.5rem;
+    }
+
+    .analytics-range {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+      margin: 0 0 1.5rem;
+      padding: 0;
+      border: 0;
+
+      legend {
+        inline-size: 100%;
+        margin-block-end: 0.5rem;
+        padding: 0;
+        text-align: center;
+        font-size: 0.875rem;
+      }
+
+      label {
+        position: relative;
+        padding: 0.25rem 0.875rem;
+        font-size: 0.875rem;
+        border: 1px solid color-mix(in srgb, var(--site-text-color) 40%, transparent);
+        border-radius: 999px;
+        cursor: pointer;
+
+        &:has(:checked) {
+          color: var(--site-accent-color-text);
+          background-color: var(--site-accent-color);
+          border-color: var(--site-accent-color);
+        }
+      }
+
+      input {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+    }
+
+    .analytics-totals {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.75rem;
+      margin: 0;
+
+      @media (min-width: 992px) {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      div {
+        padding: 1rem;
+        border-radius: var(--round);
+        background-color: color-mix(in srgb, var(--site-text-color) 6%, var(--site-background-color));
+      }
+
+      dt {
+        font-size: 0.875rem;
+        color: color-mix(in srgb, var(--site-text-color) 75%, transparent);
+      }
+
+      dd {
+        margin: 0.25rem 0 0;
+        font-size: 2rem;
+        font-weight: bold;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    #analytics-page section {
+      position: relative;
+    }
+
+    .analytics-chart {
+      svg {
+        display: block;
+        inline-size: 100%;
+        block-size: auto;
+      }
+    }
+
+    .analytics-tooltip {
+      position: absolute;
+      z-index: 10;
+      padding: 0.375rem 0.625rem;
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      white-space: nowrap;
+      pointer-events: none;
+      border-radius: calc(var(--round) / 2);
+      background-color: #222;
+      border: 1px solid color-mix(in srgb, var(--site-text-color) 25%, transparent);
+    }
+
+    .analytics-chart-table {
+      margin-block-start: 0.75rem;
+      font-size: 0.875rem;
+
+      summary {
+        cursor: pointer;
+      }
+    }
+
+    .analytics-table-scroll {
+      max-block-size: 24rem;
+      overflow: auto;
+    }
+
+    .analytics-grid {
+      display: grid;
+      gap: 0 2rem;
+
+      @media (min-width: 992px) {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      td:first-child {
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .analytics-journeys {
+      .analytics-journeys-filter {
+        padding-inline: 0;
+      }
+
+      > ol {
+        display: grid;
+        gap: 0.75rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+    }
+
+    .analytics-journey {
+      padding: 0.75rem 1rem;
+      border-radius: var(--round);
+      background-color: color-mix(in srgb, var(--site-text-color) 6%, var(--site-background-color));
+
+      .analytics-journey-heading {
+        margin: 0 0 0.5rem;
+        padding: 0;
+        font-size: 0.875rem;
+        color: color-mix(in srgb, var(--site-text-color) 80%, transparent);
+      }
+    }
+
+    .analytics-journey-steps {
+      margin: 0;
+      padding-inline-start: 1.25rem;
+      font-size: 0.9375rem;
+      overflow-wrap: anywhere;
+
+      time {
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+        color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+      }
+
+      li[data-event="interaction"] {
+        font-style: italic;
+      }
+    }
+
+    .analytics-storage p {
+      padding-inline: 0;
+    }
+
+    /* The remove button only shows for admins: the server refuses everyone else anyway. */
+    .admin-only {
+      display: none;
+    }
+
+    :global(html[data-is-admin="true"]) .admin-only {
+      display: inline-block;
+    }
+
+    .analytics-remove-dialog {
+      h2 {
+        margin-block: 0 0.75rem;
+        padding-inline: 0;
+        font-size: 1.5rem;
+        font-weight: bold;
+      }
+
+      p {
+        margin-block: 0 1rem;
+        padding-inline: 0;
+      }
+
+      .dialog-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.5rem;
+      }
+
+      #analytics-remove-cancel {
+        border: 1px solid #eee5;
+        color: var(--site-text-color);
+        background-color: transparent;
+      }
+    }
+  }
+
+</style>
+
+<style is:global>
+  @layer components {
+    .analytics-bar {
+      fill: #e5484d;
+    }
+
+    .analytics-hit {
+      fill: transparent;
+    }
+
+    .analytics-hit:hover {
+      fill: color-mix(in srgb, #ddd 8%, transparent);
+    }
+
+    .analytics-grid-line {
+      stroke: color-mix(in srgb, #ddd 12%, transparent);
+      stroke-width: 1;
+    }
+
+    .analytics-baseline {
+      stroke: color-mix(in srgb, #ddd 35%, transparent);
+      stroke-width: 1;
+    }
+
+    .analytics-axis {
+      fill: color-mix(in srgb, #ddd 70%, transparent);
+      font-size: 12px;
+    }
+  }
+</style>

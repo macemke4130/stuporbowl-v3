@@ -22,7 +22,7 @@ const invalidPostResponse = {
   data: null,
 };
 
-const permissionList = ["is-admin", "new-post", "edit-post", "delete-post", "new-user", "edit-user", "delete-user", "read-racer", "edit-racer"];
+const permissionList = ["is-admin", "new-post", "edit-post", "delete-post", "new-user", "edit-user", "delete-user", "read-racer", "edit-racer", "read-analytics"];
 
 // Returns the verified payload, or null if the token is missing, expired, or has a bad signature.
 const verifyToken = (tokenFromClient) => {
@@ -326,7 +326,11 @@ router.get(`${apiRoute}/admin/me`, async (req, res) => {
 
 (async () => {})();
 
-// racers.js uses authorizeRequest for its own routes.
-export { authorizeRequest };
+// True when the request carries a valid login token. Checks only the signature and expiry, never the database,
+// so analytics can cheaply skip logged-in admins on every page view.
+const hasValidSession = (req) => verifyToken(readSessionToken(req)) !== null;
+
+// racers.js and analytics.js use these for their own routes.
+export { authorizeRequest, hasValidSession };
 
 export default router;

@@ -81,6 +81,97 @@ const { contentWidth = "article" } = Astro.props;
         checkPermissions(currentUser.data.permissions);
       })();
     </script>
+
+    <script is:inline>
+      // Analytics. trackEvent(name, detail) records an event: a page view, or an interaction such as
+      // trackEvent("gallery-photo", "photo 3"). name is lowercase letters, digits and dashes; detail is optional text.
+      // The server adds the race number from the page's address.
+      // Visitors are a random id in localStorage; a visit (session) ends after 30 minutes without activity.
+      // Nothing is sent with Do Not Track or Global Privacy Control on, after opting out on /privacy-policy
+      // (localStorage stuporbowl-analytics-opt-out), or while logged in. The server also drops bots and
+      // everything in local development.
+      window.trackEvent = (() => {
+        const browserOptOut = navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true;
+        // Checked before every send, so opting out takes effect straight away, even on the same page.
+        const optedOut = () => {
+          try {
+            return browserOptOut || localStorage.getItem("stuporbowl-analytics-opt-out") === "true";
+          } catch {
+            return true;
+          }
+        };
+        const visitTimeout = 30 * 60 * 1000;
+
+        // randomUUID needs a secure context, which plain-http LAN addresses in development don't have.
+        const newId = () => {
+          if (crypto.randomUUID) return crypto.randomUUID();
+          const bytes = crypto.getRandomValues(new Uint8Array(16));
+          bytes[6] = (bytes[6] & 0x0f) | 0x40;
+          bytes[8] = (bytes[8] & 0x3f) | 0x80;
+          const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+          return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+        };
+
+        const ids = () => {
+          try {
+            let visitorId = localStorage.getItem("stuporbowl-visitor-id");
+            if (!visitorId) {
+              visitorId = newId();
+              localStorage.setItem("stuporbowl-visitor-id", visitorId);
+            }
+
+            const now = Date.now();
+            let session = JSON.parse(localStorage.getItem("stuporbowl-visit") ?? "null");
+            if (!session || typeof session.id !== "string" || now - session.lastSeen > visitTimeout) session = { id: newId() };
+            session.lastSeen = now;
+            localStorage.setItem("stuporbowl-visit", JSON.stringify(session));
+
+            return { visitorId, sessionId: session.id };
+          } catch {
+            // Storage blocked (some private modes): don't track.
+            return null;
+          }
+        };
+
+        // Wait for the login check, so admins are never counted. Events fired before it answers are held until then.
+        const allowed = browserOptOut ? Promise.resolve(false) : getCurrentUser().then((user) => !user?.data);
+
+        return (event, detail) => {
+          allowed.then((ok) => {
+            if (!ok || optedOut()) return;
+            const current = ids();
+            if (!current) return;
+
+            const body = JSON.stringify({
+              ...current,
+              event,
+              detail: detail == null ? undefined : String(detail),
+              path: location.pathname,
+              referrer: event === "pageview" ? document.referrer : undefined,
+            });
+
+            // text/plain needs no preflight, and sendBeacon still delivers while the page is unloading.
+            if (!navigator.sendBeacon?.("/api/analytics", new Blob([body], { type: "text/plain" }))) {
+              fetch("/api/analytics", { method: "POST", body, keepalive: true }).catch(() => {});
+            }
+          });
+        };
+      })();
+
+      trackEvent("pageview");
+
+      // Email links and links to other sites, from anywhere on the site.
+      document.addEventListener("click", (event) => {
+        const link = event.target.closest?.("a[href]");
+        if (!link) return;
+
+        if (link.protocol === "mailto:") {
+          trackEvent("email-link", decodeURIComponent(link.pathname));
+        } else if ((link.protocol === "http:" || link.protocol === "https:") && link.hostname !== location.hostname) {
+          trackEvent("outbound-link", link.hostname);
+        }
+      });
+    </script>
     <title>Stupor Bowl</title>
   </head>
   <body>
@@ -116,10 +207,9 @@ const { contentWidth = "article" } = Astro.props;
       <slot />
     </main>
     <footer id="site-footer">
-      <div>
-        <a href="mailto:stuporbowl-mpls@proton.me" class="footer-contact-link">
-          Contact
-        </a>
+      <div class="footer-links">
+        <a href="mailto:stuporbowl-mpls@proton.me">Contact</a>
+        <a href="/privacy-policy">Privacy Policy</a>
       </div>
       <div id="mobile-footer-cr">
         Copyright Stupor Bowl MPLS <br /> 1998 until forever
@@ -635,9 +725,15 @@ const { contentWidth = "article" } = Astro.props;
       text-align: center;
       block-size: var(--footer-block-size);
 
-      .footer-contact-link {
-        display: block;
-        padding-block: 0.5rem;
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0 1.5rem;
+
+        a {
+          padding-block: 0.5rem;
+        }
       }
 
       #desktop-footer-cr {

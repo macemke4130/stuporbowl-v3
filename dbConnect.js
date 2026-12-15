@@ -23,10 +23,11 @@ export const prepData = (data) => {
 
 const pool = createPool(config.mysql);
 
-export const query = (query, values) => {
+// Pass { log: false } for frequent statements (analytics) that would flood the logs.
+export const query = (query, values, { log = true } = {}) => {
   return new Promise((resolve, reject) => {
     const sql = mysql.format(query, values);
-    console.log("SQL: " + sql);
+    if (log) console.log("SQL: " + sql);
     pool.query(sql, (err, results) => {
       if (err) {
         reject(err);

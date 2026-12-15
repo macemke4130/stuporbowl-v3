@@ -1,0 +1,213 @@
+---
+// The privacy policy, linked from the footer. Keep it in step with what the site actually does:
+// the analytics script in Layout.astro, analytics.js, the registration form and the login cookie.
+// The opt-out switch sets localStorage stuporbowl-analytics-opt-out, which trackEvent checks before every send.
+import Layout from "../layouts/Layout.astro";
+import { submissionEmail } from "../data/contact";
+import TextHero from "../components/TextHero.astro";
+---
+
+<Layout>
+  <article class="privacy-policy">
+    <TextHero>
+      <h1>Privacy Policy</h1>
+    </TextHero>
+    <p>
+      Last updated on <time datetime="2026-12-15">December 15th, 2026</time>
+    </p>
+    <p>
+      Stupor Bowl is a volunteer-run bike race. We collect as little as we can, we don't sell anything about you, and this website has no ads, no third-party
+      trackers and no tracking cookies.
+    </p>
+
+    <h2>Visitor counts (analytics)</h2>
+    <p>To know how many people use the site and which pages are useful, we count visits ourselves. Nothing is sent to Google or any other company.</p>
+    <p>
+      The numbers also help keep the race going: we show sponsors, and businesses we hope will sponsor us, how big the Stupor Bowl audience is. They only see
+      overall totals, such as how many people visited around race day, never anything about individual visitors. You can{" "}
+      <button type="button" class="link privacy-opt-out-jump">
+        opt out
+      </button>{" "}
+      at the bottom of this page.
+    </p>
+    <ul>
+      <li>
+        The first time you visit, your browser picks a random ID and keeps it in its own storage (localStorage). It isn't a cookie, and it isn't tied to your
+        name, email or device.
+      </li>
+      <li>
+        With each page you view, we record that ID, the page's address, the time, whether you're on a phone or a computer, and the name of the website that sent
+        you here, if any (just the domain, like instagram.com).
+      </li>
+      <li>
+        We also record a few interactions, such as which gallery photos people look at, the weather units switch, and clicks on email links or links to other
+        sites.
+      </li>
+      <li>This lets us see how people move through the site, such as how many go from the homepage to the race archive.</li>
+      <li>We don't store your IP address, your location or the full address of the page that sent you here.</li>
+      <li>Only race organizers with access to the site's admin pages can see the detailed records.</li>
+    </ul>
+    <p>Nothing is counted if:</p>
+    <ul>
+      <li>
+        you{" "}
+        <button type="button" class="link privacy-opt-out-jump">
+          opt out
+        </button>{" "}
+        below ,
+      </li>
+      <li>your browser sends Do Not Track or Global Privacy Control,</li>
+      <li>JavaScript is turned off, or</li>
+      <li>you're logged in as an organizer.</li>
+    </ul>
+    <p>We keep this data for now, and delete the oldest records from time to time.</p>
+
+    <h2>Racer registration</h2>
+    <p>
+      When you register for a race, we store what you enter in the form: your name, email, pronouns, birthday, where you're from, your bike and race categories,
+      shirt size, payment method and whether you've signed the waiver. Organizers use it to run the race and to contact you about it.
+    </p>
+
+    <h2>Results, podiums and photos</h2>
+    <p>
+      The race archive shows results, podiums and photos from race day. If you'd rather your name not appear, or want a photo of you taken down, email us and
+      we'll take care of it.
+    </p>
+
+    <h2>Things your browser keeps</h2>
+    <ul>
+      <li>
+        <code>stuporbowl-visitor-id</code> and <code>stuporbowl-visit</code>: the random analytics IDs described above.
+      </li>
+      <li>
+        <code>stuporbowl-analytics-opt-out</code>: remembers that you opted out.
+      </li>
+      <li>
+        <code>stuporbowl-weather-units</code>: remembers whether you picked imperial or metric weather.
+      </li>
+      <li>Organizers who log in get one cookie that keeps them logged in. Visitors never get it.</li>
+    </ul>
+    <p>Clearing your browser's site data removes all of these.</p>
+
+    <h2>Our web host</h2>
+    <p>
+      Like most websites, our host keeps short-lived technical logs of requests, which can include IP addresses, to keep the site running. We don't copy them
+      into our own records.
+    </p>
+
+    <h2>Questions</h2>
+    <p>
+      Email <a href={`mailto:${submissionEmail}`}>{submissionEmail}</a> with any question or request about your data.
+    </p>
+
+    <section aria-labelledby="privacy-opt-out-title" class="privacy-opt-out">
+      <h2 id="privacy-opt-out-title" tabindex="-1">
+        Opt out of analytics
+      </h2>
+      <p id="privacy-opt-out-status" role="status">
+        Turning analytics off needs JavaScript. Without JavaScript, nothing is counted anyway.
+      </p>
+      <button type="button" id="privacy-opt-out-button" hidden></button>
+    </section>
+  </article>
+</Layout>
+
+<script is:inline>
+  // A block keeps these names out of the shared global scope of inline scripts.
+  {
+    const optOutKey = "stuporbowl-analytics-opt-out";
+    const status = document.querySelector("#privacy-opt-out-status");
+    const button = document.querySelector("#privacy-opt-out-button");
+    const heading = document.querySelector("#privacy-opt-out-title");
+    const browserOptOut = navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true;
+
+    const render = () => {
+      if (browserOptOut) {
+        status.textContent = "Your browser's Do Not Track or Global Privacy Control setting is on, so this site doesn't count your visits.";
+        button.hidden = true;
+        return;
+      }
+
+      const optedOut = localStorage.getItem(optOutKey) === "true";
+      heading.textContent = optedOut ? "Opt back in to analytics" : "Opt out of analytics";
+      status.textContent = optedOut ? "Analytics is off in this browser. Your visits aren't counted." : "Analytics is on in this browser.";
+      button.textContent = optedOut ? "Turn analytics back on" : "Turn off analytics";
+      button.hidden = false;
+    };
+
+    // "Opt out below" buttons: scroll to the box and move focus to its heading, without a #hash in the address.
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    for (const jump of document.querySelectorAll(".privacy-opt-out-jump")) {
+      jump.addEventListener("click", () => {
+        heading.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
+        heading.focus({ preventScroll: true });
+      });
+    }
+
+    try {
+      render();
+
+      button.addEventListener("click", () => {
+        if (localStorage.getItem(optOutKey) === "true") {
+          localStorage.removeItem(optOutKey);
+        } else {
+          localStorage.setItem(optOutKey, "true");
+          // Forget the random IDs too, so past visits can't be connected to this browser.
+          localStorage.removeItem("stuporbowl-visitor-id");
+          localStorage.removeItem("stuporbowl-visit");
+        }
+        render();
+      });
+    } catch {
+      // Storage is blocked, which also stops analytics.
+      status.textContent = "Your browser blocks site storage, so this site doesn't count your visits.";
+    }
+  }
+</script>
+
+<style>
+  @layer components {
+    .privacy-policy {
+      h2 {
+        margin-block: 2rem 0.75rem;
+        font-size: 1.5rem;
+        font-weight: bold;
+      }
+
+      li + li {
+        margin-block-start: 0.5rem;
+      }
+
+      code {
+        overflow-wrap: anywhere;
+      }
+    }
+
+    /* The "opt out below" buttons sit inside sentences, so they flow like the links around them. */
+    .privacy-opt-out-jump {
+      display: inline;
+      line-height: inherit;
+      text-align: start;
+    }
+
+    .privacy-opt-out {
+      margin-block: 2.5rem 1.5rem;
+      padding: 1rem 1.25rem;
+      border-radius: var(--round);
+      background-color: color-mix(in srgb, var(--site-text-color) 6%, var(--site-background-color));
+
+      h2 {
+        margin-block-start: 0;
+        padding-inline: 0;
+      }
+
+      p {
+        padding-inline: 0;
+      }
+
+      button[hidden] {
+        display: none;
+      }
+    }
+  }
+</style>

@@ -286,6 +286,7 @@ const year = race ? raceYear(race) : undefined;
         unitsSwitch.addEventListener("change", (event) => {
           showUnits(event.target.value);
           localStorage.setItem(storageKey, event.target.value);
+          trackEvent("weather-units", event.target.value);
         });
       }
     }

@@ -55,6 +55,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `<head>` contains inline scripts that define the **page-wide globals** `api(path, method = "GET", body)`, `getCurrentUser()` and `checkPermissions()`.
     - `api()` returns the parsed JSON, or `undefined` if the request itself failed. It sends no auth header: the login is the `httpOnly` `sb_session` cookie, which the browser sends to `/api` by itself. Nothing about the login is kept in `localStorage`.
     - `getCurrentUser()` calls `GET /api/admin/me` once per page and shares the answer: `data` is `{ id, displayName, email, permissions }` when logged in, `status: 401` when not, `status: 500` when the server couldn't check.
+    - **Analytics:** a third inline script defines `window.trackEvent(name, detail?)` and records a `pageview` on every page, plus `email-link` (the address) and `outbound-link` (the host) clicks anywhere. `name` is lowercase letters, digits and dashes. Visitors are a random UUID in `localStorage` (`stuporbowl-visitor-id`); a visit (`stuporbowl-visit`) ends after 30 minutes without activity. Nothing is sent with Do Not Track or Global Privacy Control on, after opting out on `/privacy-policy` (`localStorage` `stuporbowl-analytics-opt-out` = `"true"`, checked before every send), or while logged in: events wait for `getCurrentUser()`. It sends with `navigator.sendBeacon` as `text/plain` to `POST /api/analytics`. Components call it for interactions: `Gallery` (`gallery-photo` with "photo N" once the photo has stayed a second, `gallery-thumbnails`) and `WeatherConditions` (`weather-units`). The server adds the race number from the path.
     - On load, the layout calls it. If there's a user, it sets `data-user-logged-in`, `data-is-admin` or `data-is-organizer` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.
   - It renders the header, with mobile and desktop copies of `SiteNavigation`, and the footer.
     - Each copy gets a `variant` prop so their IDs don't collide.
@@ -117,6 +118,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `articles/`: code of conduct, FAQ and mission statement.
   - `registration/stupor-bowl-28.astro`: the racer sign-up form. It posts to `/api/registrations/<year>`, with the year written into the form's `data-race-year` at build time.
   - **The current race year** is `currentRaceYear` in [src/data/currentRace.js](src/data/currentRace.js), plain JavaScript because `server.js` imports it too. The registration route, the registration form and the racers page all read it. Change it once a year.
+  - `admin/analytics.astro`: totals for a time range (7, 30, 90 days, 1 year, all time), a bar chart of unique visitors per day (SVG drawn by the page script at the box's real width, with a hover tooltip and a "Show as a table" view), top pages, referring sites, mobile and desktop, interactions by race, and the 25 most recent visits with each step in order (a returning visitor links to all of their visits). Times are Central. **Download CSV** saves what's on screen (the range, every section and the visits shown) as one CSV built in the browser, one block per section; cells starting with `= + - @` get a leading `'` so spreadsheets don't run them as formulas. Admins also get **Remove 6 months of oldest data**, confirmed in a `Dialog`.
   - `login.astro` and `admin/`: dashboard, new post, list posts (`edit-posts.astro`: cards with Edit and Delete; Delete asks for confirmation in a `Dialog`) and edit post. New post and edit post use `RichTextEditor` for the content.
     - `admin/racers.astro`: the registered racers for `currentRaceYear`, or `?year=YYYY`.
       - The page has a `TextHero` ("2027 Racers"), links to every year with registrations ("No Previous Years" when there are none), and a summary: count, paid, waivers, race types and shirt sizes.
@@ -130,6 +132,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
       - The form for the other registration fields is generated from `racerFields`, and saves only the fields that changed.
       - Without `edit-racer`, the page is read-only.
     - [src/data/racerFields.js](src/data/racerFields.js) (plain JavaScript, shared with `racers.js`) lists the editable `registrations` columns with their rules, plus `racerOptions` and `racerLabels` for the ENUM columns (`"single-speed"` → "Single Speed"). The pages get the labels as JSON in a `<script type="application/json" id="racer-labels">`. Keep the options in step with the table's ENUMs.
+  - `privacy-policy.astro`: the privacy policy, linked from the footer next to Contact. Its opt-out box, at the bottom of the page (the analytics section has "opt out below" buttons that scroll to it and focus its heading, with no `#hash`), turns analytics off or back on for the browser; turning it off also deletes the visitor and visit IDs. **Keep the policy in step with what the site collects**: if you add a tracked event, a stored field or a `localStorage` key, update the page.
   - `404.astro`.
 - **Components** ([src/components/](src/components/)):
   - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper that passes every attribute, such as `id`, `aria-labelledby` and `closedby`, through to the `<dialog>`; `closeButton` adds a × close button that works without script).
@@ -141,7 +144,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - **What it can produce must stay inside the allowlist in `postContent.js`.** To add a format, enable it in the component's `StarterKit.configure()` and add its tag to the allowlist, plus styles in the editor and in `.post-content` on `index.astro`.
   - `privateRoute.astro` wraps admin pages. It redirects to `/login` only when `getCurrentUser()` answers `status: 401`; during a server outage it stays on the page. It relies on the layout's globals.
 - **RSS:** `generate-rss-manifest.js` scans `dist/articles` and `dist/archive` after the build. A page is skipped if it has no `<h1>`, and it gets a date only if it has `<time id="date-published" datetime="...">`; see `articles/faq.astro`. Pages without that tag still appear in the feed, dated 1970.
-- **Client code convention:** page scripts are `<script is:inline>`, unbundled. There are two exceptions, both using a bundled `<script>`: a component that renders more than once on a page, like `SiteNavigation` (Astro includes the script only once), and a component that imports an npm package, like `RichTextEditor`. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `getCurrentUser`, `currentUserRequest`, `checkPermissions`, `logoutButtons`, `logUserOut`, `hamburgerButton`, …) in page scripts.
+- **Client code convention:** page scripts are `<script is:inline>`, unbundled. There are two exceptions, both using a bundled `<script>`: a component that renders more than once on a page, like `SiteNavigation` (Astro includes the script only once), and a component that imports an npm package, like `RichTextEditor`. Inline scripts run in one shared global scope, so don't redeclare the layout's top-level names (`api`, `getCurrentUser`, `currentUserRequest`, `checkPermissions`, `trackEvent`, `logoutButtons`, `logUserOut`, `hamburgerButton`, …) in page scripts.
 - **Styling:** component-scoped `<style>` blocks with native CSS nesting. No Tailwind or CSS framework.
   - Wrap the rules in each page or component `<style>` block in `@layer components { … }`, as in `registration/stupor-bowl-28.astro`.
   - `Layout.astro` sets the layer order in a `<style is:inline>` at the top of `<head>`, before any bundled CSS. Astro outputs CSS in import order, so without that tag, a page that imports a component before `Layout` would make `components` the lowest-priority layer. Keep the tag first in `<head>`. With it in place, `components` rules beat `reset` and `defaults` and lose to `utilities` and `overrides`.
@@ -180,6 +183,10 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - Reading needs `read-racer`; updating needs `edit-racer`. It uses `authorizeRequest`, exported from `auth.js`.
   - Responses send `birthday` as `YYYY-MM-DD` (formatted in SQL so time zones can't shift it) and the BOOL columns as real booleans.
   - `registrationFields` in `server.js`, for public sign-ups, is a separate list from `racerFields`.
+- [analytics.js](analytics.js): an Express router for site analytics, mounted after `racers.js`. One `analytics` table (schema at the end of `db.sql`) holds one row per page view or interaction: `visitor_id`, `session_id`, `event_name`, `event_detail`, `path` (no query string or hash), `race_number` (from `/archive/stupor-bowl-N/`), `referrer_domain` (other sites only, domain only) and `device_type` (`mobile`/`desktop`, from `Sec-CH-UA-Mobile` or the user agent).
+  - `POST /api/analytics`: public, always answers 204. It stores nothing when `NODE_ENV` isn't `production` (so `npm run dev` never writes), for `DNT: 1` or `Sec-GPC: 1`, for bots and empty user agents, for requests with a valid login cookie (`hasValidSession` from `auth.js`, no database call), or for invalid bodies. Inserts use `query(..., { log: false })` so page views don't flood the logs.
+  - `GET /api/analytics/summary?days=` and `GET /api/analytics/journeys?days=` (or `?visitor=<uuid>`) need `read-analytics`. `days` is 7, 30, 90, 365 or 0 (all time); anything else means 30. Days are grouped in fixed UTC-6.
+  - `POST /api/analytics/remove-oldest` needs `is-admin`: it deletes every row older than the oldest row plus six months.
 - [auth.js](auth.js): an Express router mounted at the top level.
   - Routes: `/api/admin/login-attempt`, `logout`, `me` (GET), `new-user`, `new-post`, `edit-post` and `delete-post`.
   - `delete-post` takes `{ postId }`, needs the `delete-post` permission, and sets `deleted = 1`. It returns `data.affectedRows`: 1 if it deleted the post, 0 if the post doesn't exist or was already deleted. A `postId` that isn't a positive integer gets `status: 400`.
@@ -197,7 +204,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - Content with no formatting tags is treated as plain text: it is escaped, blank lines become `<p>`s and single line breaks become `<br>`s. Old posts go through this path.
   - It runs on save and again on read. `RichTextEditor` must not offer formatting outside this allowlist, or it will be stripped.
 - [dbConnect.js](dbConnect.js): the mysql2 pool.
-  - `query(sql, values)` is a promise wrapper. It logs every formatted statement.
+  - `query(sql, values, { log })` is a promise wrapper. It logs every formatted statement unless `log: false`.
   - `transaction(cb)` runs the queries in `cb` on one connection and rolls back if any of them fail.
   - `prepData(obj)` builds `columns`, `?` marks and `values` from an object's keys. **Only pass it server-built objects**, because the keys become SQL column names unescaped.
   - It also exports `apiRoute = "/api"`.
@@ -214,7 +221,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 ### Permissions model
 
 - `users.permissions` is a 16-character bit string.
-- Each index maps to `permissionList` in `auth.js`: `is-admin, new-post, edit-post, delete-post, new-user, edit-user, delete-user, read-racer, edit-racer`.
+- Each index maps to `permissionList` in `auth.js`: `is-admin, new-post, edit-post, delete-post, new-user, edit-user, delete-user, read-racer, edit-racer, read-analytics`.
 - Index 0 (`is-admin`) grants everything.
 - The server reads permissions from the `users` table on every admin request, so removing a user or changing their permissions takes effect immediately. Pages get the bit string from `GET /api/admin/me` on each load and use it only to show or hide admin links.
 
