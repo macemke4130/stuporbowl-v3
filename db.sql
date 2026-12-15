@@ -71,7 +71,7 @@ CREATE TABLE racer_counters (
     race_year INT PRIMARY KEY,
     last_racer_number INT NOT NULL DEFAULT 0
 );
--- Site analytics: one row per page view or interaction. See analytics.js.
+
 CREATE TABLE analytics (
     id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
     date_created TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -87,4 +87,4 @@ CREATE TABLE analytics (
     INDEX analytics_visitor (visitor_id, date_created),
     INDEX analytics_session (session_id, id),
     INDEX analytics_event (event_name, date_created)
-);
+););
