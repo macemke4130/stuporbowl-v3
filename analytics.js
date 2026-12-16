@@ -132,54 +132,54 @@ router.get("/api/analytics/summary", async (req, res) => {
     const { where, values } = rangeFilter(days);
     const opts = { log: false };
 
-    const [[totals], daily, pages, referrers, devices, events, [oldest]] = await Promise.all([
-      query(
-        `SELECT
-           SUM(event_name = 'pageview') AS pageViews,
-           COUNT(DISTINCT visitor_id) AS visitors,
-           COUNT(DISTINCT session_id) AS visits,
-           SUM(event_name <> 'pageview') AS events
-         FROM analytics WHERE ${where}`,
-        values,
-        opts,
-      ),
-      query(
-        `SELECT DATE_FORMAT(${centralDay}, '%Y-%m-%d') AS day,
-           SUM(event_name = 'pageview') AS pageViews,
-           COUNT(DISTINCT visitor_id) AS visitors
-         FROM analytics WHERE ${where} GROUP BY day ORDER BY day`,
-        values,
-        opts,
-      ),
-      query(
-        `SELECT path, COUNT(*) AS pageViews, COUNT(DISTINCT visitor_id) AS visitors
-         FROM analytics WHERE ${where} AND event_name = 'pageview'
-         GROUP BY path ORDER BY pageViews DESC, path LIMIT 25`,
-        values,
-        opts,
-      ),
-      query(
-        `SELECT referrer_domain AS domain, COUNT(*) AS pageViews, COUNT(DISTINCT visitor_id) AS visitors
-         FROM analytics WHERE ${where} AND referrer_domain IS NOT NULL
-         GROUP BY referrer_domain ORDER BY visitors DESC, domain LIMIT 25`,
-        values,
-        opts,
-      ),
-      query(
-        `SELECT device_type AS device, COUNT(DISTINCT visitor_id) AS visitors, SUM(event_name = 'pageview') AS pageViews
-         FROM analytics WHERE ${where} GROUP BY device_type ORDER BY visitors DESC`,
-        values,
-        opts,
-      ),
-      query(
-        `SELECT event_name AS event, race_number AS raceNumber, COUNT(*) AS count, COUNT(DISTINCT visitor_id) AS visitors
-         FROM analytics WHERE ${where} AND event_name <> 'pageview'
-         GROUP BY event_name, race_number ORDER BY count DESC, event, raceNumber LIMIT 50`,
-        values,
-        opts,
-      ),
-      query(`SELECT MIN(date_created) AS oldest, COUNT(*) AS rows_stored FROM analytics`, [], opts),
-    ]);
+    // One query at a time: hosted MySQL plans (JawsDB) allow only a few connections per user, and firing these
+    // all at once alongside the journeys request ran out of them. Each query takes milliseconds.
+    const [totals] = await query(
+      `SELECT
+         SUM(event_name = 'pageview') AS pageViews,
+         COUNT(DISTINCT visitor_id) AS visitors,
+         COUNT(DISTINCT session_id) AS visits,
+         SUM(event_name <> 'pageview') AS events
+       FROM analytics WHERE ${where}`,
+      values,
+      opts,
+    );
+    const daily = await query(
+      `SELECT DATE_FORMAT(${centralDay}, '%Y-%m-%d') AS day,
+         SUM(event_name = 'pageview') AS pageViews,
+         COUNT(DISTINCT visitor_id) AS visitors
+       FROM analytics WHERE ${where} GROUP BY day ORDER BY day`,
+      values,
+      opts,
+    );
+    const pages = await query(
+      `SELECT path, COUNT(*) AS pageViews, COUNT(DISTINCT visitor_id) AS visitors
+       FROM analytics WHERE ${where} AND event_name = 'pageview'
+       GROUP BY path ORDER BY pageViews DESC, path LIMIT 25`,
+      values,
+      opts,
+    );
+    const referrers = await query(
+      `SELECT referrer_domain AS domain, COUNT(*) AS pageViews, COUNT(DISTINCT visitor_id) AS visitors
+       FROM analytics WHERE ${where} AND referrer_domain IS NOT NULL
+       GROUP BY referrer_domain ORDER BY visitors DESC, domain LIMIT 25`,
+      values,
+      opts,
+    );
+    const devices = await query(
+      `SELECT device_type AS device, COUNT(DISTINCT visitor_id) AS visitors, SUM(event_name = 'pageview') AS pageViews
+       FROM analytics WHERE ${where} GROUP BY device_type ORDER BY visitors DESC`,
+      values,
+      opts,
+    );
+    const events = await query(
+      `SELECT event_name AS event, race_number AS raceNumber, COUNT(*) AS count, COUNT(DISTINCT visitor_id) AS visitors
+       FROM analytics WHERE ${where} AND event_name <> 'pageview'
+       GROUP BY event_name, race_number ORDER BY count DESC, event, raceNumber LIMIT 50`,
+      values,
+      opts,
+    );
+    const [oldest] = await query(`SELECT MIN(date_created) AS oldest, COUNT(*) AS rows_stored FROM analytics`, [], opts);
 
     // SUM and COUNT come back as strings or numbers depending on the column; send numbers.
     const numbers = (row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value]));
@@ -231,15 +231,18 @@ router.get("/api/analytics/journeys", async (req, res) => {
     const sessionIds = sessions.map((session) => session.sessionId);
     const visitorIds = [...new Set(sessions.map((session) => session.visitorId))];
 
-    const [events, visitCounts] = await Promise.all([
-      query(
-        `SELECT session_id AS sessionId, date_created AS time, event_name AS event, event_detail AS detail, path, referrer_domain AS referrer, device_type AS device
-         FROM analytics WHERE session_id IN (?) ORDER BY id`,
-        [sessionIds],
-        opts,
-      ),
-      query(`SELECT visitor_id AS visitorId, COUNT(DISTINCT session_id) AS visits FROM analytics WHERE visitor_id IN (?) GROUP BY visitor_id`, [visitorIds], opts),
-    ]);
+    // One query at a time, like the summary: hosted MySQL allows only a few connections.
+    const events = await query(
+      `SELECT session_id AS sessionId, date_created AS time, event_name AS event, event_detail AS detail, path, referrer_domain AS referrer, device_type AS device
+       FROM analytics WHERE session_id IN (?) ORDER BY id`,
+      [sessionIds],
+      opts,
+    );
+    const visitCounts = await query(
+      `SELECT visitor_id AS visitorId, COUNT(DISTINCT session_id) AS visits FROM analytics WHERE visitor_id IN (?) GROUP BY visitor_id`,
+      [visitorIds],
+      opts,
+    );
 
     const visitsByVisitor = new Map(visitCounts.map((row) => [row.visitorId, Number(row.visits)]));
 
