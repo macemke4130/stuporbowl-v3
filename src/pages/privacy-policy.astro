@@ -45,6 +45,10 @@ import TextHero from "../components/TextHero.astro";
       </li>
       <li>This lets us see how people move through the site, such as how many go from the homepage to the race archive.</li>
       <li>We don't store your IP address, your location or the full address of the page that sent you here.</li>
+      <li>
+        If you turn analytics off, we record that click as your last event, so we know how many people opt out. Nothing is recorded after it. If you turn it
+        back on, we record that too.
+      </li>
       <li>Only race organizers with access to the site's admin pages can see the detailed records.</li>
     </ul>
     <p>Nothing is counted if:</p>
@@ -54,7 +58,7 @@ import TextHero from "../components/TextHero.astro";
         <button type="button" class="link privacy-opt-out-jump">
           opt out
         </button>{" "}
-        below ,
+        below,
       </li>
       <li>your browser sends Do Not Track or Global Privacy Control,</li>
       <li>JavaScript is turned off, or</li>
@@ -147,10 +151,17 @@ import TextHero from "../components/TextHero.astro";
     try {
       render();
 
-      button.addEventListener("click", () => {
+      button.addEventListener("click", async () => {
         if (localStorage.getItem(optOutKey) === "true") {
           localStorage.removeItem(optOutKey);
+          // Tracking is back on, so this is the first event of a new visitor ID (the old one was deleted on opting out).
+          trackEvent("analytics-opt-in");
         } else {
+          // Record the opt-out itself, then switch tracking off. Wait at most a second, so a slow server
+          // never holds up the opt-out.
+          button.disabled = true;
+          await Promise.race([trackEvent("analytics-opt-out"), new Promise((resolve) => setTimeout(resolve, 1000))]);
+          button.disabled = false;
           localStorage.setItem(optOutKey, "true");
           // Forget the random IDs too, so past visits can't be connected to this browser.
           localStorage.removeItem("stuporbowl-visitor-id");
