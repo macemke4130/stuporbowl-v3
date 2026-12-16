@@ -136,7 +136,9 @@ const { contentWidth = "article" } = Astro.props;
         // Wait for the login check, so admins are never counted. Events fired before it answers are held until then.
         const allowed = browserOptOut ? Promise.resolve(false) : getCurrentUser().then((user) => !user?.data);
 
-        return (event, detail) => {
+        // Returns a promise that settles once the event is sent or skipped, for callers that must wait
+        // (the privacy page records an opt-out before switching tracking off).
+        return (event, detail) =>
           allowed.then((ok) => {
             if (!ok || optedOut()) return;
             const current = ids();
@@ -155,7 +157,6 @@ const { contentWidth = "article" } = Astro.props;
               fetch("/api/analytics", { method: "POST", body, keepalive: true }).catch(() => {});
             }
           });
-        };
       })();
 
       trackEvent("pageview");
