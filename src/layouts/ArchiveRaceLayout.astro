@@ -23,7 +23,7 @@ const raceNumber = Number(match[1]);
 const galleryPhotos = await getGalleryPhotos(raceNumber);
 ---
 
-<Layout contentWidth="archive">
+<Layout contentWidth="archive" title={`Stupor Bowl ${raceNumber}`}>
   <slot name="hero" />
   <ArchiveNavigation raceNumber={raceNumber} />
   <WeatherConditions raceNumber={raceNumber} />

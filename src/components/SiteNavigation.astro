@@ -13,12 +13,6 @@ const archiveMenuId = `archive-menu-${variant}`;
 const archiveLinks = [...racePages].reverse();
 ---
 
-<div role="listitem">
-  <a href="/registration/stupor-bowl-28" class="prefetch">
-    Register
-  </a>
-</div>
-
 <div role="listitem" class="archive-menu" data-variant={variant}>
   <button type="button" class="archive-menu-button" aria-expanded="false" aria-controls={archiveMenuId}>
     Archive
@@ -52,15 +46,12 @@ const archiveLinks = [...racePages].reverse();
 </div>
 
 <div role="listitem">
-  <a href="/contact" class="prefetch">
+  <a href="/articles/contact" class="prefetch">
     Contact
   </a>
 </div>
 
-<div role="listitem" class="logged-out-only">
-  <a href="/login">Admin Login</a>
-</div>
-
+<!-- No login link: organizers go to /login directly. These two only show once logged in. -->
 <div role="listitem" class="logged-in-only">
   <a href="/admin/dashboard">Dashboard</a>
 </div>

@@ -1,5 +1,6 @@
 {
-  "name": "stuporbowl-v3",
+  "name": "stupor-bowl-archive",
+  "description": "The Stupor Bowl Archive (stuporbowl.org)",
   "type": "module",
   "version": "0.0.1",
   "engines": {

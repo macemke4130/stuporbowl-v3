@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-Website for **Stupor Bowl**, an annual alleycat bike race in Minneapolis (stuporbowl.org). The repo has two parts:
+Website for **The Stupor Bowl Archive** (stuporbowl.org), an archive of Stupor Bowl, the annual alleycat bike race in Minneapolis. It's run by volunteer developers, not the race organizers: "we" in site copy means the developers. In copy write "The Stupor Bowl Archive" or "the Archive" with initial caps; only the header wordmark uses lowercase "the" and "archive". The repo has two parts:
 
-- a static Astro site: the homepage with news, a race archive, articles, racer registration, and a small admin area
+- a static Astro site: the homepage with news, a race archive, articles, and a small admin area
 - an Express 5 API: MySQL for posts, users and registrations, JWT admin auth, a read-only SQLite database of photo EXIF data, and an RSS feed
 
 It deploys to Heroku as **one Express process**. That process serves both `dist/` and `/api` on the same port.
@@ -55,24 +55,28 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `<head>` contains inline scripts that define the **page-wide globals** `api(path, method = "GET", body)`, `getCurrentUser()` and `checkPermissions()`.
     - `api()` returns the parsed JSON, or `undefined` if the request itself failed. It sends no auth header: the login is the `httpOnly` `sb_session` cookie, which the browser sends to `/api` by itself. Nothing about the login is kept in `localStorage`.
     - `getCurrentUser()` calls `GET /api/admin/me` once per page and shares the answer: `data` is `{ id, displayName, email, permissions }` when logged in, `status: 401` when not, `status: 500` when the server couldn't check.
-    - **Analytics:** a third inline script defines `window.trackEvent(name, detail?)` and records a `pageview` on every page, plus `email-link` (the address) and `outbound-link` (the host) clicks anywhere. `name` is lowercase letters, digits and dashes. Visitors are a random UUID in `localStorage` (`stuporbowl-visitor-id`); a visit (`stuporbowl-visit`) ends after 30 minutes without activity. Nothing is sent with Do Not Track or Global Privacy Control on, after opting out on `/privacy-policy` (`localStorage` `stuporbowl-analytics-opt-out` = `"true"`, checked before every send), or while logged in: events wait for `getCurrentUser()`. It sends with `navigator.sendBeacon` as `text/plain` to `POST /api/analytics`. Components call it for interactions: `Gallery` (`gallery-photo` with "photo N" once the photo has stayed a second, `gallery-thumbnails`) and `WeatherConditions` (`weather-units`). The server adds the race number from the path.
+    - **Analytics:** a third inline script defines `window.trackEvent(name, detail?)` and records a `pageview` on every page, plus `email-link` (the address) and `outbound-link` (the host) clicks anywhere. A link with `data-track="name"` records that event instead (detail: the link's host), as the homepage's Stupor Bowl 28 links do (`sb-28-link`, `sb-28-button`). `name` is lowercase letters, digits and dashes. Visitors are a random UUID in `localStorage` (`stuporbowl-visitor-id`); a visit (`stuporbowl-visit`) ends after 30 minutes without activity. Nothing is sent with Do Not Track or Global Privacy Control on, after opting out on `/privacy-policy` (`localStorage` `stuporbowl-analytics-opt-out` = `"true"`, checked before every send), or while logged in: events wait for `getCurrentUser()`. It sends with `navigator.sendBeacon` as `text/plain` to `POST /api/analytics`. Components call it for interactions: `Gallery` (`gallery-photo` with "photo N" once the photo has stayed a second, `gallery-thumbnails`) and `WeatherConditions` (`weather-units`). The server adds the race number from the path.
     - On load, the layout calls it. If there's a user, it sets `data-user-logged-in`, `data-is-admin` or `data-is-organizer` on `<html>`, which toggles `.logged-in-only` / `.logged-out-only`.
+  - **Page titles:** `<Layout title="…">` sets the tab title to "<title> | The Stupor Bowl Archive"; without it, just "The Stupor Bowl Archive" (the homepage and admin pages). `ArchiveRaceLayout` passes "Stupor Bowl N". Give new pages a `title`.
   - It renders the header, with mobile and desktop copies of `SiteNavigation`, and the footer.
+    - The header wordmark reads "the Stupor Bowl archive": `.wordmark-the` small above the start of "Stupor Bowl", `.tld` ("archive") where ".org" used to be.
+    - The footer has Contact, Privacy Policy and "1998 until forever". No copyright line.
     - Each copy gets a `variant` prop so their IDs don't collide.
     - On desktop the archive menu is a flyout. It closes on Escape, on a click elsewhere in the page, or when focus moves elsewhere in the page. Switching to another window or the developer tools leaves it open.
     - On mobile, inside the hamburger menu, it expands in place like an accordion.
+    - There is no login link: organizers type `/login` themselves. `Dashboard` and `Logout` (`.logged-in-only`) only appear once logged in. Public pages shouldn't mention the admin area.
     - The nav CSS, including the archive menu's, lives in `Layout.astro`.
     - `header` has `position: relative; z-index: 100`, so its menus cover the page. Keep page and component `z-index` values below 100.
   - Scripts at the end of the file wire up the hamburger menu and the `.logout-button`s.
   - It holds **all global CSS** in `<style is:global>`:
     - `main { min-inline-size: 0 }`: `<main>` is a grid item of `<body>`, so without it wide content such as a table would widen the whole page instead of scrolling in its own box.
-    - `.post-card`, the news card used by the homepage's Latest News and the admin post list. Pages add only their own extras.
+    - `.post-card`, the news card used by `LatestNews`, the homepage's Upcoming Race notice and the admin post list. Pages add only their own extras.
     - design tokens in `:root` (`--site-*`, `--article-inline-size`, and so on)
     - the custom `sb` font (`src/assets/fonts/*.woff`)
     - cascade layers `reset, defaults, layout, components, utilities, overrides`. Put new global styles in the matching `@layer`.
   - The site is dark themed, uses logical properties (`inline-size`, `margin-block`) and is mobile first, with the main breakpoint at 992px.
 - **Pages** ([src/pages/](src/pages/)):
-  - `index.astro`: the Stupor Bowl 28 hero (Feb 13 2027), a `FiftyFifty` call for sponsors (mailto `submissionEmail`), then "Latest News" from `GET /api/posts`.
+  - `index.astro`: a `TextHero` ("The Stupor Bowl Archive") and an "Upcoming Race" notice card (`#sb-28-info`: `.post-card` in an amber warning colorway, at most 30rem wide) that sends people to the organizers' Instagram. The Archive doesn't host upcoming-race information. No news for now: `LatestNews` can go back in.
   - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page. `stupor-bowl-3` is the template:
     - Race pages use [ArchiveRaceLayout](src/layouts/ArchiveRaceLayout.astro), not `Layout`, and pass their hero with `slot="hero"`. The layout:
       - reads the race number from the URL
@@ -116,7 +120,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
       - The desktop flyout uses three columns.
     - Adding a race folder adds it to the menu. If a folder has no matching entry in `races.ts`, the build fails.
   - `articles/`: code of conduct, FAQ and mission statement.
-  - `registration/stupor-bowl-28.astro`: the racer sign-up form. It posts to `/api/registrations/<year>`, with the year written into the form's `data-race-year` at build time.
+  - `registration/stupor-bowl-28.astro`: the racer sign-up form. **Not in use:** nothing on the site links to it (no nav item, no mentions on other pages, nothing in the privacy policy), but the page and its API stay. If registration comes back, re-add the nav link and a privacy policy section on what the form stores. It posts to `/api/registrations/<year>`, with the year written into the form's `data-race-year` at build time.
   - **The current race year** is `currentRaceYear` in [src/data/currentRace.js](src/data/currentRace.js), plain JavaScript because `server.js` imports it too. The registration route, the registration form and the racers page all read it. Change it once a year.
   - `admin/analytics.astro`: totals for a time range (7, 30, 90 days, 1 year, all time), a bar chart of unique visitors per day (SVG drawn by the page script at the box's real width, with a hover tooltip and a "Show as a table" view), top pages, referring sites, mobile and desktop, interactions by race, and the 25 most recent visits with each step in order (a returning visitor links to all of their visits). Times are Central. **Download CSV** saves what's on screen (the range, every section and the visits shown) as one CSV built in the browser, one block per section; cells starting with `= + - @` get a leading `'` so spreadsheets don't run them as formulas. Admins also get **Remove 6 months of oldest data**, confirmed in a `Dialog`.
   - `login.astro` and `admin/`: dashboard, new post, list posts (`edit-posts.astro`: cards with Edit and Delete; Delete asks for confirmation in a `Dialog`) and edit post. New post and edit post use `RichTextEditor` for the content.
@@ -136,7 +140,8 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `404.astro`.
 - **Components** ([src/components/](src/components/)):
   - `Hero`, `TextHero`, `Article`, `PublishedOn`, `Submission` (the "this archive is incomplete" call to action) and `Dialog` (a `<dialog>` wrapper that passes every attribute, such as `id`, `aria-labelledby` and `closedby`, through to the `<dialog>`; `closeButton` adds a × close button that works without script).
-  - [FiftyFifty](src/components/FiftyFifty.astro): an image and slotted text, half and half, on a card tile at page width. `image` is an imported image (aspect ratio kept), `alt` defaults to `""`, `flip` puts the image on the left (it's on the right by default), `labelledby` (the slotted heading's id) makes it a `<section aria-labelledby>` region instead of a `<div>`, `loading` defaults to `"lazy"`. Phones stack it with the image on top. The text (usually `h2`, `p` and an `<a class="button">` you add yourself) is vertically centred and always start-aligned. Used on the homepage for the call for sponsors.
+  - [FiftyFifty](src/components/FiftyFifty.astro): an image and slotted text, half and half, on a card tile at page width. `image` is an imported image (aspect ratio kept), `alt` defaults to `""`, `flip` puts the image on the left (it's on the right by default), `labelledby` (the slotted heading's id) makes it a `<section aria-labelledby>` region instead of a `<div>`, `loading` defaults to `"lazy"`. Phones stack it with the image on top. The text (usually `h2`, `p` and an `<a class="button">` you add yourself) is vertically centred and always start-aligned. No page uses it now.
+  - [LatestNews](src/components/LatestNews.astro): news posts from `GET /api/posts` as `.post-card` cards under an `h2` (post titles are `h3`). Props: `title` (default "Latest News"), `limit` (newest N; all when left out), `id` (default `latest-news`; give each copy on a page its own, since the heading's id comes from it) and `class`. A bundled script fetches the posts once for every copy on the page and shows "Couldn't load the news…" or "No news yet." when needed. Its styles are global (`<style is:global>`, scoped by `.latest-news`) because the cards are built in the browser. No page uses it right now.
   - [FormMessage](src/components/FormMessage.astro): a form's success or failure message, a `role="status"` paragraph that stays in the page while empty so screen readers announce it when filled. Scripts set `dataset.state` to `"success"` or `"error"` and fill it with `replaceChildren(text, optionalLink)`. Used by login, new post and edit post.
   - [RichTextEditor](src/components/RichTextEditor.astro): a Tiptap editor wrapped in a `<rich-text-editor>` custom element. Use it like a textarea: `<RichTextEditor id="post-content" label="Content" />`, then read and write HTML through the element's `.value`, which is `""` when empty.
     - The toolbar offers bold, italic, link, H2, H3, quote, bulleted and numbered lists, undo and redo. It follows the ARIA toolbar pattern: one Tab stop, then arrow keys, Home and End.
@@ -227,7 +232,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
 
 ## Known issues / gotchas
 
-- **Rendering posts:** titles, author names and dates are plain text; set them with `textContent`. Only `post.content`, which the API has sanitized, may go in with `innerHTML` (as in `index.astro`). Never put any other API field in `innerHTML`.
+- **Rendering posts:** titles, author names and dates are plain text; set them with `textContent`. Only `post.content`, which the API has sanitized, may go in with `innerHTML` (as in `LatestNews.astro`). Never put any other API field in `innerHTML`.
 - **Missing pages and routes:**
   - The dashboard links to `/admin/new-user` and `/admin/edit-user`, which have no pages.
   - The nav links to `/about`, `/coverage` and `/contact`, which have no pages.

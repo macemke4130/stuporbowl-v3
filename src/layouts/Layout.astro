@@ -5,14 +5,18 @@ interface Props {
   /**
    * Sets the max-inline-size of <main>, which is centred:
    * "article" (default): --article-inline-size. Articles, news, admin and most pages.
-   * "feature": --feature-page-inline-size. Wider pages with grids or forms (registration, archive overview).
+   * "feature": --feature-page-inline-size. Wider pages with grids or forms (archive overview).
    * "archive": --archive-page-inline-size. Race pages, through ArchiveRaceLayout.
    * "full": no limit. No page uses it now; for single elements, use the .full-width class instead.
    */
   contentWidth?: "article" | "feature" | "archive" | "full";
+  /** This page's name for the browser tab: "<title> | The Stupor Bowl Archive". Leave it out for just the site name. */
+  title?: string;
 }
 
-const { contentWidth = "article" } = Astro.props;
+const { contentWidth = "article", title } = Astro.props;
+const siteName = "The Stupor Bowl Archive";
+const documentTitle = title ? `${title} | ${siteName}` : siteName;
 ---
 
 <!doctype html>
@@ -161,27 +165,32 @@ const { contentWidth = "article" } = Astro.props;
 
       trackEvent("pageview");
 
-      // Email links and links to other sites, from anywhere on the site.
+      // Link clicks from anywhere on the site. A link with data-track="event-name" records that event (with the
+      // link's host as the detail); otherwise email links and links to other sites get generic events.
       document.addEventListener("click", (event) => {
         const link = event.target.closest?.("a[href]");
         if (!link) return;
 
-        if (link.protocol === "mailto:") {
+        if (link.dataset.track) {
+          trackEvent(link.dataset.track, link.hostname || undefined);
+        } else if (link.protocol === "mailto:") {
           trackEvent("email-link", decodeURIComponent(link.pathname));
         } else if ((link.protocol === "http:" || link.protocol === "https:") && link.hostname !== location.hostname) {
           trackEvent("outbound-link", link.hostname);
         }
       });
     </script>
-    <title>Stupor Bowl</title>
+    <title>{documentTitle}</title>
   </head>
   <body>
     <header>
       <div class="header-container">
         <div id="site-title">
           <a href="/">
-            <span class="site-name">Stupor Bowl</span>
-            <span class="tld">.org</span>
+            <span class="wordmark-main">
+              <span class="wordmark-the">the</span> <span class="site-name">Stupor Bowl</span>
+            </span>{" "}
+            <span class="tld">archive</span>
           </a>
         </div>
         <nav id="mobile-navigation" aria-label="Main">
@@ -209,13 +218,10 @@ const { contentWidth = "article" } = Astro.props;
     </main>
     <footer id="site-footer">
       <div class="footer-links">
-        <a href="/contact">Contact</a>
+        <a href="/articles/contact">Contact</a>
         <a href="/privacy-policy">Privacy Policy</a>
       </div>
-      <div id="mobile-footer-cr">
-        Copyright Stupor Bowl MPLS <br /> 1998 until forever
-      </div>
-      <div id="desktop-footer-cr">Copyright Stupor Bowl MPLS | 1998 until forever</div>
+      <div>1998 until forever</div>
     </footer>
 
     <script is:inline type="speculationrules">
@@ -485,7 +491,7 @@ const { contentWidth = "article" } = Astro.props;
   }
 
   @layer components {
-    /* A news post as a card: the homepage's Latest News and the admin post list. */
+    /* A news post as a card: LatestNews, the homepage's Upcoming Race notice and the admin post list. */
     .post-card {
       padding: 1.25rem 1.5rem;
       border: 1px solid #eee3;
@@ -534,14 +540,27 @@ const { contentWidth = "article" } = Astro.props;
         text-decoration: none;
       }
 
+      /* "the" sits above "Stupor Bowl", start-aligned with it; "archive" sits where ".org" used to. */
+      .wordmark-main {
+        position: relative;
+        display: inline-block;
+      }
+
+      .wordmark-the {
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block-end: calc(100% - 0.6rem);
+        font-size: 0.5em;
+      }
+
       .tld {
         position: absolute;
         inset-inline-end: 0;
-        inset-block-end: -0.3rem;
+        inset-block-end: -0.4rem;
         font-size: 0.5em;
 
         @media (min-width: 992px) {
-          inset-block-end: 1.2rem;
+          inset-block-end: 1.1rem;
         }
       }
 
@@ -734,20 +753,6 @@ const { contentWidth = "article" } = Astro.props;
 
         a {
           padding-block: 0.5rem;
-        }
-      }
-
-      #desktop-footer-cr {
-        display: none;
-      }
-
-      @media (min-width: 992px) {
-        #desktop-footer-cr {
-          display: block;
-        }
-
-        #mobile-footer-cr {
-          display: none;
         }
       }
     }

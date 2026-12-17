@@ -1,203 +1,48 @@
 ---
-import Layout from "../layouts/Layout.astro";
 import TextHero from "../components/TextHero.astro";
-import FiftyFifty from "../components/FiftyFifty.astro";
-import { submissionEmail } from "../data/contact";
-import callForSponsors from "../assets/images/call-for-sponsors-2027.webp";
-import callForVolunteers from "../assets/images/call-for-volunteers-2027.webp";
-
-const sponsorHref = `mailto:${submissionEmail}?subject=${encodeURIComponent("Sponsoring Stupor Bowl 28")}`;
+import Layout from "../layouts/Layout.astro";
+// LatestNews (src/components/LatestNews.astro) is off the homepage for now; add <LatestNews /> to bring it back.
 ---
 
 <Layout contentWidth="feature">
   <TextHero>
-    <div class="h1">
-      <h1>Stupor Bowl</h1>
-      <wbr />
-      <span> 28</span>
-    </div>
-    <h2>
-      <time datetime="2027-02-13">Saturday, February 13th 2027</time>
-    </h2>
-    <div class="location">Minneapolis, Minnesota</div>
+    <h1>The Stupor Bowl Archive</h1>
   </TextHero>
-  <FiftyFifty image={callForSponsors} labelledby="sponsors-title">
-    <h2 id="sponsors-title">Call For Sponsors</h2>
-    <p>We know you sell cool shit, make cool shit and work for all the rad bike companies. Sponsor Stupor Bowl!</p>
+  <section id="sb-28-info" class="post-card" aria-labelledby="sb28-info-title">
+    <h2 id="sb28-info-title">Upcoming Race</h2>
     <p>
-      Art, bikes, bags, parts, accessories, etc. Our podium winners want YOUR swag. Get your logo on the shirt all your friends will be wearing in 2027. Email{" "}
-      <a href="mailto:stuporbowl28@gmail.com">
-        stuporbowl28
-        <wbr />
-        @gmail.com
-      </a>{" "}
-      to get involved.
+      This archive is not affiliated with race organizers. If you are looking for Stupor Bowl 28 information, you will{" "}
+      <a href="https://www.instagram.com/stuporbowl/" target="_blank" data-track="sb-28-link">
+        find it at this link
+      </a>
+      .
+      <a href="https://www.instagram.com/stuporbowl/" target="_blank" class="button" data-track="sb-28-button">
+        Stupor Bowl 28
+      </a>
     </p>
-    <a href="mailto:stuporbowl28@gmail.com" class="button">
-      Become a Sponsor
-    </a>
-  </FiftyFifty>
-  <FiftyFifty image={callForVolunteers} flip labelledby="volunteers-title">
-    <h2 id="volunteers-title">Call For Volunteers</h2>
-    <p>Help us run the race! Work a checkpoint, haul some gear, assist with admin... We need your help!</p>
-    <p>
-      Email{" "}
-      <a href="mailto:stuporbowl28@gmail.com">
-        stuporbowl28
-        <wbr />
-        @gmail.com
-      </a>{" "}
-      to volunteer.
-    </p>
-    <a href="mailto:stuporbowl28@gmail.com" class="button">
-      Volunteer
-    </a>
-  </FiftyFifty>
-  <section aria-labelledby="posts-title">
-    <h2 id="posts-title">Latest News</h2>
-    <div id="posts-container">Loading news...</div>
   </section>
 </Layout>
 
 <style is:inline>
   @layer components {
-    /* Posts are built by the script below, so these rules live in this inline (unscoped) block. */
-    #posts-container {
-      display: grid;
-      gap: 1.5rem;
-      margin-block-start: 1rem;
-      padding-inline: 0.5rem;
+    /* The upcoming-race notice: the news card shape (.post-card in Layout.astro) in a warning colorway,
+       centred and at most 30rem wide (less on phones, keeping a small gap at each edge). */
+    #sb-28-info {
+      --warning-color: #f5b83d;
+      max-inline-size: min(30rem, 100% - 1rem);
+      margin-block: 0 2.5rem;
+      margin-inline: auto;
+      border: 2px solid var(--warning-color);
+      background: color-mix(in srgb, var(--warning-color) 10%, var(--site-background-color));
 
-      /* The card itself is .post-card in Layout.astro. */
-      article {
-        /* Sanitized HTML from the rich text editor: p, h2, h3, strong, em, ul, ol, li, blockquote, a, br. */
-        .post-content {
-          margin-block-start: 1rem;
-          padding-block-start: 1rem;
-          border-block-start: 1px solid #eee2;
-
-          > * {
-            margin-block: 0 0.75rem;
-          }
-
-          > :last-child {
-            margin-block-end: 0;
-          }
-
-          h2,
-          h3 {
-            font-weight: bold;
-            text-align: start;
-          }
-
-          h2 {
-            font-size: 1.25rem;
-          }
-
-          h3 {
-            font-size: 1.1rem;
-          }
-
-          :is(ul, ol) {
-            padding-inline-start: 1.5rem;
-          }
-
-          ul {
-            list-style: disc;
-          }
-
-          ol {
-            list-style: decimal;
-          }
-
-          li p {
-            margin-block: 0;
-          }
-
-          blockquote {
-            margin-inline: 0;
-            padding-inline-start: 1rem;
-            border-inline-start: 3px solid #eee5;
-          }
-
-          a {
-            color: inherit;
-            text-decoration: underline;
-          }
-        }
-      }
-    }
-
-    .text-hero {
-      time {
-        font-size: clamp(1.25rem, 6vw, 2.5rem);
+      & > h2 {
+        color: var(--warning-color);
       }
 
-      .location {
-        font-size: clamp(1.25rem, 4vw, 2.25rem);
+      .button {
+        margin-block-end: 0;
+        border-color: var(--warning-color);
       }
-    }
-
-    .h1 {
-      font-size: clamp(1rem, 12vw, 4rem);
-      font-weight: bold;
-
-      h1 {
-        font-size: inherit;
-        display: inline-block;
-      }
-    }
-
-    h2 {
-      font-size: 2rem;
-      font-weight: normal;
     }
   }
 </style>
-
-<script is:inline>
-  const getPosts = async () => {
-    const request = await api("posts");
-    return request;
-  };
-
-  const buildPosts = (posts) => {
-    const postsContainer = document.querySelector("#posts-container");
-    postsContainer.innerText = "";
-
-    for (const post of posts) {
-      const articleElement = document.createElement("article");
-      articleElement.className = "post-card";
-
-      // Title, author and date are plain text, so they go in with textContent.
-      const titleElement = document.createElement("h2");
-      titleElement.textContent = post.title;
-
-      const authorElement = document.createElement("address");
-      authorElement.textContent = `Posted by ${post.display_name}`;
-
-      const timeElement = document.createElement("time");
-      timeElement.dateTime = post.date_created;
-      timeElement.textContent = post.datePosted;
-
-      // The content is HTML that the API has already sanitized (postContent.js), so innerHTML is safe here.
-      const contentElement = document.createElement("div");
-      contentElement.className = "post-content";
-      contentElement.innerHTML = post.content;
-
-      // The space keeps "Posted by Name" and the date apart.
-      articleElement.append(titleElement, authorElement, " ", timeElement, contentElement);
-      postsContainer.appendChild(articleElement);
-    }
-  };
-
-  (async () => {
-    const allPosts = await getPosts();
-
-    if (allPosts.status) {
-      buildPosts(allPosts.data);
-    } else {
-      // Failed to load posts.
-    }
-  })();
-</script>

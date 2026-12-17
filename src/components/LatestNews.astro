@@ -1,0 +1,185 @@
+---
+// News posts from GET /api/posts, as .post-card cards (the card style lives in Layout.astro).
+// Usage: <LatestNews />, or <LatestNews title="News" limit={3} id="race-news" />.
+// It can appear more than once on a page: give each copy its own id (used for the heading's id).
+// Posts are built in the browser by the bundled script below, so the styles are global, scoped by .latest-news.
+interface Props {
+  /** The section heading. */
+  title?: string;
+  /** Show at most this many posts, newest first. All of them when left out. */
+  limit?: number;
+  /** Unique on the page; the heading gets `${id}-title`. */
+  id?: string;
+  class?: string;
+}
+
+const { title = "Latest News", limit, id = "latest-news" } = Astro.props;
+const headingId = `${id}-title`;
+---
+
+<section id={id} class:list={["latest-news", Astro.props.class]} aria-labelledby={headingId} data-limit={limit}>
+  <h2 id={headingId}>{title}</h2>
+  <div class="latest-news-posts">
+    <p class="latest-news-status">Loading news…</p>
+  </div>
+</section>
+
+<script>
+  // A bundled script, so it's included once however many copies are on the page. The posts are fetched once and shared.
+  type Post = { title: string; display_name: string; date_created: string; datePosted: string; content: string };
+
+  const sections = document.querySelectorAll<HTMLElement>(".latest-news");
+
+  const showStatus = (container: Element, text: string) => {
+    const status = document.createElement("p");
+    status.className = "latest-news-status";
+    status.textContent = text;
+    container.replaceChildren(status);
+  };
+
+  const buildPost = (post: Post) => {
+    const articleElement = document.createElement("article");
+    articleElement.className = "post-card";
+
+    // Title, author and date are plain text, so they go in with textContent.
+    const titleElement = document.createElement("h3");
+    titleElement.textContent = post.title;
+
+    const authorElement = document.createElement("address");
+    authorElement.textContent = `Posted by ${post.display_name}`;
+
+    const timeElement = document.createElement("time");
+    timeElement.dateTime = post.date_created;
+    timeElement.textContent = post.datePosted;
+
+    // The content is HTML that the API has already sanitized (postContent.js), so innerHTML is safe here.
+    const contentElement = document.createElement("div");
+    contentElement.className = "post-content";
+    contentElement.innerHTML = post.content;
+
+    // The space keeps "Posted by Name" and the date apart.
+    articleElement.append(titleElement, authorElement, " ", timeElement, contentElement);
+    return articleElement;
+  };
+
+  if (sections.length > 0) {
+    (async () => {
+      let posts: Post[] | null = null;
+
+      try {
+        const response = await (await fetch("/api/posts", { headers: { Accept: "application/json" } })).json();
+        if (Array.isArray(response?.data)) posts = response.data;
+      } catch (error) {
+        console.error(error);
+      }
+
+      for (const section of sections) {
+        const container = section.querySelector(".latest-news-posts");
+        if (!container) continue;
+
+        if (!posts) {
+          showStatus(container, "Couldn't load the news. Try again in a moment.");
+          continue;
+        }
+
+        const limit = Number(section.dataset.limit);
+        const shown = Number.isInteger(limit) && limit > 0 ? posts.slice(0, limit) : posts;
+
+        if (shown.length === 0) {
+          showStatus(container, "No news yet.");
+          continue;
+        }
+
+        container.replaceChildren(...shown.map(buildPost));
+      }
+    })();
+  }
+</script>
+
+<style is:global>
+  @layer components {
+    .latest-news {
+      > h2 {
+        font-size: 2rem;
+        font-weight: normal;
+      }
+
+      .latest-news-posts {
+        display: grid;
+        gap: 1.5rem;
+        margin-block-start: 1rem;
+        padding-inline: 0.5rem;
+      }
+
+      .latest-news-status {
+        text-align: center;
+        color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+      }
+
+      /* The card itself is .post-card in Layout.astro; its title is an h3 here, styled like the card's h2. */
+      .post-card > h3 {
+        margin-block: 0 0.25rem;
+        padding-inline: 0;
+        text-align: start;
+        font-size: 1.5rem;
+        font-weight: bold;
+      }
+
+      /* Sanitized HTML from the rich text editor: p, h2, h3, strong, em, ul, ol, li, blockquote, a, br. */
+      .post-content {
+        margin-block-start: 1rem;
+        padding-block-start: 1rem;
+        border-block-start: 1px solid #eee2;
+
+        > * {
+          margin-block: 0 0.75rem;
+        }
+
+        > :last-child {
+          margin-block-end: 0;
+        }
+
+        h2,
+        h3 {
+          font-weight: bold;
+          text-align: start;
+        }
+
+        h2 {
+          font-size: 1.25rem;
+        }
+
+        h3 {
+          font-size: 1.1rem;
+        }
+
+        :is(ul, ol) {
+          padding-inline-start: 1.5rem;
+        }
+
+        ul {
+          list-style: disc;
+        }
+
+        ol {
+          list-style: decimal;
+        }
+
+        li p {
+          margin-block: 0;
+        }
+
+        blockquote {
+          margin-inline: 0;
+          padding-inline-start: 1rem;
+          border-inline-start: 3px solid #eee5;
+        }
+
+        a {
+          color: inherit;
+          text-decoration: underline;
+        }
+      }
+    }
+  }
+</style>

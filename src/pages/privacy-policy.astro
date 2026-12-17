@@ -1,43 +1,41 @@
 ---
 // The privacy policy, linked from the footer. Keep it in step with what the site actually does:
-// the analytics script in Layout.astro, analytics.js, the registration form and the login cookie.
+// the analytics script in Layout.astro, analytics.js and the login cookie.
 // The opt-out switch sets localStorage stuporbowl-analytics-opt-out, which trackEvent checks before every send.
 import Layout from "../layouts/Layout.astro";
 import { submissionEmail } from "../data/contact";
 import TextHero from "../components/TextHero.astro";
 ---
 
-<Layout>
+<Layout title="Privacy Policy">
   <article class="privacy-policy">
     <TextHero>
       <h1>Privacy Policy</h1>
     </TextHero>
     <p>
-      Last updated on <time datetime="2026-12-15">December 15th, 2026</time>
+      Last updated on <time datetime="2026-12-16">December 16th, 2026</time>
     </p>
     <p>
-      Stupor Bowl is a volunteer-run bike race. We collect as little as we can, we don't sell anything about you, and this website has no ads, no third-party
-      trackers and no tracking cookies.
+      The Stupor Bowl Archive is run by volunteer developers. We collect as little as we can, we don't sell anything about you, and this website has no ads, no
+      third-party trackers and no tracking cookies.
     </p>
 
-    <h2>Visitor counts (analytics)</h2>
-    <p>To know how many people use the site and which pages are useful, we count visits ourselves. Nothing is sent to Google or any other company.</p>
+    <h2>Visitor counts</h2>
     <p>
-      The numbers also help keep the race going: we show sponsors, and businesses we hope will sponsor us, how big the Stupor Bowl audience is. They only see
-      overall totals, such as how many people visited around race day, never anything about individual visitors. You can{" "}
+      To know how many people use the site and which pages are useful, we count visits ourselves. Nothing is sent to any third party. You can{" "}
       <button type="button" class="link privacy-opt-out-jump">
         opt out
       </button>{" "}
-      at the bottom of this page.
+      of visit counts at the bottom of this page if you choose.
     </p>
     <ul>
       <li>
-        The first time you visit, your browser picks a random ID and keeps it in its own storage (localStorage). It isn't a cookie, and it isn't tied to your
-        name, email or device.
+        The first time you visit, your browser picks a random ID and keeps it in its own storage. It isn't a cookie, and it isn't tied to your name, email or
+        device.
       </li>
       <li>
         With each page you view, we record that ID, the page's address, the time, whether you're on a phone or a computer, and the name of the website that sent
-        you here, if any (just the domain, like instagram.com).
+        you here, if any (just the domain, like mpls.bike).
       </li>
       <li>
         We also record a few interactions, such as which gallery photos people look at, the weather units switch, and clicks on email links or links to other
@@ -49,7 +47,7 @@ import TextHero from "../components/TextHero.astro";
         If you turn analytics off, we record that click as your last event, so we know how many people opt out. Nothing is recorded after it. If you turn it
         back on, we record that too.
       </li>
-      <li>Only race organizers with access to the site's admin pages can see the detailed records.</li>
+      <li>Only the Archive's developers can see the detailed records.</li>
     </ul>
     <p>Nothing is counted if:</p>
     <ul>
@@ -62,15 +60,9 @@ import TextHero from "../components/TextHero.astro";
       </li>
       <li>your browser sends Do Not Track or Global Privacy Control,</li>
       <li>JavaScript is turned off, or</li>
-      <li>you're logged in as an organizer.</li>
+      <li>you're one of the Archive's developers, logged in.</li>
     </ul>
     <p>We keep this data for now, and delete the oldest records from time to time.</p>
-
-    <h2>Racer registration</h2>
-    <p>
-      When you register for a race, we store what you enter in the form: your name, email, pronouns, birthday, where you're from, your bike and race categories,
-      shirt size, payment method and whether you've signed the waiver. Organizers use it to run the race and to contact you about it.
-    </p>
 
     <h2>Results, podiums and photos</h2>
     <p>
@@ -89,7 +81,7 @@ import TextHero from "../components/TextHero.astro";
       <li>
         <code>stuporbowl-weather-units</code>: remembers whether you picked imperial or metric weather.
       </li>
-      <li>Organizers who log in get one cookie that keeps them logged in. Visitors never get it.</li>
+      <li>The Archive's developers get one cookie when they log in, so the site knows it's them. Visitors never get it.</li>
     </ul>
     <p>Clearing your browser's site data removes all of these.</p>
 
