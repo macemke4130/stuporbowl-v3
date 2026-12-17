@@ -1,0 +1,161 @@
+---
+// Every race as an image card linking to its page, from src/data/races.ts.
+// Used by the homepage (newest first) and the archive overview (oldest first).
+import Image from "astro/components/Image.astro";
+import { races } from "../data/races";
+
+import imageYear1 from "../pages/archive/stupor-bowl-1/images/card.jpg";
+import imageYear2 from "../pages/archive/stupor-bowl-2/images/flyer.jpg";
+import imageYear3 from "../pages/archive/stupor-bowl-3/images/manifest-front.jpg";
+import imageYear4 from "../pages/archive/stupor-bowl-4/images/flyer.jpg";
+import imageYear8 from "../pages/archive/stupor-bowl-8/images/flyer.jpg";
+import imageYear10 from "../pages/archive/stupor-bowl-10/images/lineup.jpg";
+// The races' <Hero> images.
+import imageYear20 from "../pages/archive/stupor-bowl-20/images/lineup.jpg";
+import imageYear23 from "../pages/archive/stupor-bowl-23/images/poster.png";
+import imageYear27 from "../pages/archive/stupor-bowl-27/images/hero.jpg";
+
+interface Props {
+  /** "oldest" (default) starts at race 1; "newest" starts at the latest race. */
+  order?: "oldest" | "newest";
+  class?: string;
+}
+
+const { order = "oldest" } = Astro.props;
+
+// Card images by race number: a chosen card image, or else the race page's <Hero> image.
+const cardImages: Partial<Record<number, ImageMetadata>> = {
+  1: imageYear1,
+  2: imageYear2,
+  3: imageYear3,
+  4: imageYear4,
+  8: imageYear8,
+  10: imageYear10,
+  20: imageYear20,
+  23: imageYear23,
+  27: imageYear27,
+};
+
+// Races with no card image show a plain gradient.
+const cardImageFor = (raceNumber: number) => cardImages[raceNumber];
+
+// A race page with a <Hero background={…}> image should have a card image too. Only the page sources are read here
+// (as text), never the images: a glob over image files would copy every matched original into dist/.
+const pageSources = import.meta.glob<string>("../pages/archive/stupor-bowl-*/index.astro", { query: "?raw", import: "default", eager: true });
+for (const [pagePath, source] of Object.entries(pageSources)) {
+  const raceNumber = Number(pagePath.match(/stupor-bowl-(\d+)\//)?.[1]);
+  if (/<Hero\b[^>]*\bbackground=/.test(source) && !cardImages[raceNumber]) {
+    console.warn(`ArchiveList: Stupor Bowl ${raceNumber} has a hero image but no card image. Import it in src/components/ArchiveList.astro.`);
+  }
+}
+
+const sortedRaces = [...races].sort((a, b) => (order === "newest" ? b.number - a.number : a.number - b.number));
+---
+
+<section aria-label="Archive list" class:list={["page-inline-size", Astro.props.class]}>
+  <div id="archive-list" role="list">
+    {
+      sortedRaces.map((race) => {
+        const eventCount = race.number;
+        const cardImage = cardImageFor(race.number);
+
+        return (
+          <div role="listitem">
+            <a href={`/archive/stupor-bowl-${eventCount}`} class="year-link">
+              <div role="group" aria-label={`Stupor Bowl ${eventCount}`} class="year-card">
+                <div class="image-container">
+                  {cardImage ? (
+                    <Image src={cardImage} width={350} height={350} alt="" class="card-image" loading="lazy" fetchpriority="auto" />
+                  ) : (
+                    <div class="missing-card-image" />
+                  )}
+                </div>
+                <div class="text-container">
+                  <h2>Stupor Bowl {eventCount}</h2>
+                  <date>{race.date}</date>
+                </div>
+              </div>
+            </a>
+          </div>
+        );
+      })
+    }
+  </div>
+</section>
+
+<style>
+  @layer components {
+    #archive-list {
+      display: grid;
+      grid-template-columns: repeat(1, 1fr);
+      gap: 2rem;
+
+      @media (min-width: 992px) {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .year-link {
+        text-decoration: none;
+      }
+
+      .year-card {
+        --card-block-size: 12rem;
+        display: grid;
+        place-items: center;
+
+        block-size: var(--card-block-size);
+        border: 1px solid #eee3;
+        border-radius: 0.5rem;
+        overflow: hidden;
+        text-align: center;
+        background: var(--card-background-color);
+
+        @media (min-width: 992px) {
+          --card-block-size: 8rem;
+        }
+
+        & > * {
+          grid-area: 1 / -1;
+        }
+
+        .image-container {
+          position: relative;
+          inline-size: 100%;
+          align-self: start;
+
+          &::after {
+            content: "";
+            position: absolute;
+            inset-inline: 0;
+            inset-block-end: 0;
+            block-size: calc(var(--card-block-size) * 0.8);
+            background: linear-gradient(transparent, var(--card-background-color));
+          }
+        }
+
+        .card-image,
+        .missing-card-image {
+          inline-size: 100%;
+          object-fit: cover;
+          block-size: calc(var(--card-block-size) * 0.7);
+        }
+
+        .missing-card-image {
+          background: radial-gradient(#ddd, #aaa);
+        }
+
+        .text-container {
+          align-self: end;
+          z-index: 1;
+          padding-block-end: 0.5rem;
+          -webkit-text-stroke: 1px black;
+          paint-order: stroke;
+
+          h2 {
+            font-size: 1.5rem;
+          }
+        }
+      }
+    }
+  }
+</style>

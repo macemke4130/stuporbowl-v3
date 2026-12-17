@@ -1,6 +1,7 @@
 ---
 import TextHero from "../components/TextHero.astro";
 import Layout from "../layouts/Layout.astro";
+import ArchiveList from "../components/ArchiveList.astro";
 // LatestNews (src/components/LatestNews.astro) is off the homepage for now; add <LatestNews /> to bring it back.
 ---
 
@@ -21,6 +22,7 @@ import Layout from "../layouts/Layout.astro";
       </a>
     </p>
   </section>
+  <ArchiveList order="newest" />
 </Layout>
 
 <style is:inline>
