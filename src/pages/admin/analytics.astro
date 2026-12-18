@@ -25,40 +25,60 @@ const ranges = [
 
       <fieldset class="analytics-range">
         <legend>Time range</legend>
-        {
-          ranges.map(([days, label]) => (
-            <label class="focus-label">
-              <input type="radio" name="analytics-range" value={days} checked={days === 30} />
-              {label}
-            </label>
-          ))
-        }
+        {ranges.map(([days, label]) => (
+          <label class="focus-label">
+            <input type="radio" name="analytics-range" value={days} checked={days === 30} />
+            {label}
+          </label>
+        ))}
       </fieldset>
 
       <div class="analytics-download">
-        <button type="button" id="analytics-download-button" disabled>Download CSV</button>
+        <button type="button" id="analytics-download-button" disabled>
+          Download CSV
+        </button>
       </div>
 
       <FormMessage id="analytics-message" />
 
       <dl class="analytics-totals" aria-live="polite">
-        <div><dt>Unique visitors</dt><dd data-total="visitors">–</dd></div>
-        <div><dt>Visits</dt><dd data-total="visits">–</dd></div>
-        <div><dt>Page views</dt><dd data-total="pageViews">–</dd></div>
-        <div><dt>Interactions</dt><dd data-total="events">–</dd></div>
+        <div>
+          <dt>Unique visitors</dt>
+          <dd data-total="visitors">–</dd>
+        </div>
+        <div>
+          <dt>Visits</dt>
+          <dd data-total="visits">–</dd>
+        </div>
+        <div>
+          <dt>Page views</dt>
+          <dd data-total="pageViews">–</dd>
+        </div>
+        <div>
+          <dt>Interactions</dt>
+          <dd data-total="events">–</dd>
+        </div>
       </dl>
 
       <section aria-labelledby="analytics-daily-title">
         <h2 id="analytics-daily-title">Unique visitors per day</h2>
         <div class="analytics-chart" role="img" aria-labelledby="analytics-daily-title analytics-chart-summary">
-          <p id="analytics-chart-summary" class="analytics-empty">Loading…</p>
+          <p id="analytics-chart-summary" class="analytics-empty">
+            Loading…
+          </p>
         </div>
         <div class="analytics-tooltip" hidden></div>
         <details class="analytics-chart-table">
           <summary>Show as a table</summary>
           <div class="analytics-table-scroll">
             <table>
-              <thead><tr><th scope="col">Day</th><th scope="col">Unique visitors</th><th scope="col">Page views</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">Unique visitors</th>
+                  <th scope="col">Page views</th>
+                </tr>
+              </thead>
               <tbody id="analytics-daily-rows"></tbody>
             </table>
           </div>
@@ -70,7 +90,13 @@ const ranges = [
           <h2 id="analytics-pages-title">Top pages</h2>
           <div class="analytics-table-scroll">
             <table>
-              <thead><tr><th scope="col">Page</th><th scope="col">Views</th><th scope="col">Visitors</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Page</th>
+                  <th scope="col">Views</th>
+                  <th scope="col">Visitors</th>
+                </tr>
+              </thead>
               <tbody id="analytics-pages"></tbody>
             </table>
           </div>
@@ -80,7 +106,13 @@ const ranges = [
           <h2 id="analytics-referrers-title">Referring sites</h2>
           <div class="analytics-table-scroll">
             <table>
-              <thead><tr><th scope="col">Site</th><th scope="col">Visitors</th><th scope="col">Views</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Site</th>
+                  <th scope="col">Visitors</th>
+                  <th scope="col">Views</th>
+                </tr>
+              </thead>
               <tbody id="analytics-referrers"></tbody>
             </table>
           </div>
@@ -90,7 +122,13 @@ const ranges = [
           <h2 id="analytics-devices-title">Mobile and desktop</h2>
           <div class="analytics-table-scroll">
             <table>
-              <thead><tr><th scope="col">Device</th><th scope="col">Visitors</th><th scope="col">Share</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Device</th>
+                  <th scope="col">Visitors</th>
+                  <th scope="col">Share</th>
+                </tr>
+              </thead>
               <tbody id="analytics-devices"></tbody>
             </table>
           </div>
@@ -100,7 +138,14 @@ const ranges = [
           <h2 id="analytics-events-title">Interactions</h2>
           <div class="analytics-table-scroll">
             <table>
-              <thead><tr><th scope="col">Event</th><th scope="col">Race</th><th scope="col">Count</th><th scope="col">Visitors</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Event</th>
+                  <th scope="col">Race</th>
+                  <th scope="col">Count</th>
+                  <th scope="col">Visitors</th>
+                </tr>
+              </thead>
               <tbody id="analytics-events"></tbody>
             </table>
           </div>
@@ -108,9 +153,14 @@ const ranges = [
       </div>
 
       <section aria-labelledby="analytics-journeys-title" class="analytics-journeys">
-        <h2 id="analytics-journeys-title" tabindex="-1">Recent visits</h2>
+        <h2 id="analytics-journeys-title" tabindex="-1">
+          Recent visits
+        </h2>
         <p class="analytics-journeys-filter" hidden>
-          Showing every visit by one visitor. <button type="button" class="link" id="analytics-all-visitors">Show all recent visits</button>
+          Showing every visit by one visitor.{" "}
+          <button type="button" class="link" id="analytics-all-visitors">
+            Show all recent visits
+          </button>
         </p>
         <ol id="analytics-journeys"></ol>
       </section>
@@ -118,7 +168,9 @@ const ranges = [
       <section aria-labelledby="analytics-storage-title" class="analytics-storage">
         <h2 id="analytics-storage-title">Stored data</h2>
         <p id="analytics-storage-summary">–</p>
-        <button type="button" id="analytics-remove-button" class="admin-only" disabled>Remove 6 months of oldest data</button>
+        <button type="button" id="analytics-remove-button" class="admin-only" disabled>
+          Remove 6 months of oldest data
+        </button>
       </section>
 
       <Dialog id="analytics-remove-dialog" class="analytics-remove-dialog" aria-labelledby="analytics-remove-title" closedby="any">
@@ -126,8 +178,12 @@ const ranges = [
         <p id="analytics-remove-description"></p>
         <p>This can't be undone.</p>
         <div class="dialog-buttons">
-          <button type="button" id="analytics-remove-cancel" autofocus>Cancel</button>
-          <button type="button" id="analytics-remove-confirm">Remove data</button>
+          <button type="button" id="analytics-remove-cancel" autofocus>
+            Cancel
+          </button>
+          <button type="button" id="analytics-remove-confirm">
+            Remove data
+          </button>
         </div>
       </Dialog>
     </div>
@@ -160,7 +216,8 @@ const ranges = [
     const formatDate = (iso) => new Date(iso).toLocaleDateString("en-US", { ...centralTime, month: "short", day: "numeric", year: "numeric" });
     const formatTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { ...centralTime, hour: "numeric", minute: "2-digit" });
     // Days from the API are plain YYYY-MM-DD dates (already Central); read them as UTC so they don't shift.
-    const formatDay = (day, options = { month: "short", day: "numeric" }) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
+    const formatDay = (day, options = { month: "short", day: "numeric" }) =>
+      new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
 
     const showMessage = (state, text) => {
       message.dataset.state = state;
@@ -299,7 +356,9 @@ const ranges = [
         }
         const row = daily[index];
         tooltip.replaceChildren(
-          Object.assign(document.createElement("strong"), { textContent: formatDay(row.day, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) }),
+          Object.assign(document.createElement("strong"), {
+            textContent: formatDay(row.day, { weekday: "short", month: "short", day: "numeric", year: "numeric" }),
+          }),
           document.createElement("br"),
           `${numberFormat.format(row.visitors)} unique visitors`,
           document.createElement("br"),
@@ -357,8 +416,18 @@ const ranges = [
         "No visits in this range.",
       );
 
-      fillRows(page.querySelector("#analytics-pages"), data.pages.map((row) => [row.path, row.pageViews, row.visitors]), 3, "No page views in this range.");
-      fillRows(page.querySelector("#analytics-referrers"), data.referrers.map((row) => [row.domain, row.visitors, row.pageViews]), 3, "No referrals in this range.");
+      fillRows(
+        page.querySelector("#analytics-pages"),
+        data.pages.map((row) => [row.path, row.pageViews, row.visitors]),
+        3,
+        "No page views in this range.",
+      );
+      fillRows(
+        page.querySelector("#analytics-referrers"),
+        data.referrers.map((row) => [row.domain, row.visitors, row.pageViews]),
+        3,
+        "No referrals in this range.",
+      );
 
       const deviceTotal = data.devices.reduce((sum, row) => sum + row.visitors, 0);
       fillRows(
@@ -458,7 +527,15 @@ const ranges = [
     // Times are Central, written as YYYY-MM-DD HH:MM so spreadsheets read them as dates.
     const csvTime = (iso) => {
       const parts = Object.fromEntries(
-        new Intl.DateTimeFormat("en-US", { ...centralTime, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+        new Intl.DateTimeFormat("en-US", {
+          ...centralTime,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        })
           .formatToParts(new Date(iso))
           .map((part) => [part.type, part.value]),
       );
@@ -486,11 +563,31 @@ const ranges = [
 
       section("Stupor Bowl analytics", ["Range", "Downloaded"], [[rangeLabel, csvTime(new Date().toISOString())]]);
       section("Totals", ["Unique visitors", "Visits", "Page views", "Interactions"], [[totals.visitors, totals.visits, totals.pageViews, totals.events]]);
-      section("Unique visitors per day", ["Day", "Unique visitors", "Page views"], shownDaily.map((row) => [row.day, row.visitors, row.pageViews]));
-      section("Top pages", ["Page", "Views", "Visitors"], shownSummary.pages.map((row) => [row.path, row.pageViews, row.visitors]));
-      section("Referring sites", ["Site", "Visitors", "Views"], shownSummary.referrers.map((row) => [row.domain, row.visitors, row.pageViews]));
-      section("Mobile and desktop", ["Device", "Visitors", "Page views"], shownSummary.devices.map((row) => [row.device === "mobile" ? "Mobile" : "Desktop", row.visitors, row.pageViews]));
-      section("Interactions", ["Event", "Race", "Count", "Visitors"], shownSummary.events.map((row) => [eventLabel(row.event), row.raceNumber, row.count, row.visitors]));
+      section(
+        "Unique visitors per day",
+        ["Day", "Unique visitors", "Page views"],
+        shownDaily.map((row) => [row.day, row.visitors, row.pageViews]),
+      );
+      section(
+        "Top pages",
+        ["Page", "Views", "Visitors"],
+        shownSummary.pages.map((row) => [row.path, row.pageViews, row.visitors]),
+      );
+      section(
+        "Referring sites",
+        ["Site", "Visitors", "Views"],
+        shownSummary.referrers.map((row) => [row.domain, row.visitors, row.pageViews]),
+      );
+      section(
+        "Mobile and desktop",
+        ["Device", "Visitors", "Page views"],
+        shownSummary.devices.map((row) => [row.device === "mobile" ? "Mobile" : "Desktop", row.visitors, row.pageViews]),
+      );
+      section(
+        "Interactions",
+        ["Event", "Race", "Count", "Visitors"],
+        shownSummary.events.map((row) => [eventLabel(row.event), row.raceNumber, row.count, row.visitors]),
+      );
 
       if (shownJourneys) {
         const rows = [];
@@ -802,6 +899,7 @@ const ranges = [
 
     :global(html[data-is-admin="true"]) .admin-only {
       display: inline-block;
+      margin-block-start: 1rem;
     }
 
     .analytics-remove-dialog {
@@ -831,7 +929,6 @@ const ranges = [
       }
     }
   }
-
 </style>
 
 <style is:global>
