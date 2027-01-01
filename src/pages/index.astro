@@ -7,7 +7,9 @@ import ArchiveList from "../components/ArchiveList.astro";
 
 <Layout contentWidth="feature">
   <TextHero>
-    <h1>The Stupor Bowl Archive</h1>
+    <div class="site-heading">
+      <span>The</span>{" "}<h1>Stupor Bowl</h1>{" "}<span>Archive</span>
+    </div>
   </TextHero>
   <section id="sb-28-info" class="post-card" aria-labelledby="sb28-info-title">
     <h2 id="sb28-info-title">Upcoming Race</h2>
@@ -27,6 +29,28 @@ import ArchiveList from "../components/ArchiveList.astro";
 
 <style is:inline>
   @layer components {
+    /* Looks like the site's global h1, with only "Stupor Bowl" as the real heading. */
+    .site-heading {
+      margin-block: 0 0.5rem;
+      padding-inline: 0.5rem;
+      font-size: 3rem;
+      font-weight: bold;
+      line-height: 1;
+      text-align: center;
+      text-wrap: balance;
+
+      @media (min-width: 992px) {
+        padding-inline: 0;
+      }
+
+      & > h1 {
+        display: inline;
+        margin: 0;
+        padding: 0;
+        font: inherit;
+      }
+    }
+
     /* The upcoming-race notice: the news card shape (.post-card in Layout.astro) in a warning colorway,
        centred and at most 30rem wide (less on phones, keeping a small gap at each edge). */
     #sb-28-info {

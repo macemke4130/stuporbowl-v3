@@ -76,7 +76,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - cascade layers `reset, defaults, layout, components, utilities, overrides`. Put new global styles in the matching `@layer`.
   - The site is dark themed, uses logical properties (`inline-size`, `margin-block`) and is mobile first, with the main breakpoint at 992px.
 - **Pages** ([src/pages/](src/pages/)):
-  - `index.astro`: a `TextHero` ("The Stupor Bowl Archive") and an "Upcoming Race" notice card (`#sb-28-info`: `.post-card` in an amber warning colorway, at most 30rem wide) that sends people to the organizers' Instagram, then `<ArchiveList order="newest" />`. The Archive doesn't host upcoming-race information. No news for now: `LatestNews` can go back in.
+  - `index.astro`: a `TextHero` reading "The Stupor Bowl Archive", where only "Stupor Bowl" is the `<h1>`; "The" and "Archive" are `<span>`s beside it in a `.site-heading` div that copies the global h1 look, and an "Upcoming Race" notice card (`#sb-28-info`: `.post-card` in an amber warning colorway, at most 30rem wide) that sends people to the organizers' Instagram, then `<ArchiveList order="newest" />`. The Archive doesn't host upcoming-race information. No news for now: `LatestNews` can go back in.
   - `archive/`: one `stupor-bowl-N/index.astro` per race. Images and videos sit next to each page. `stupor-bowl-3` is the template:
     - Race pages use [ArchiveRaceLayout](src/layouts/ArchiveRaceLayout.astro), not `Layout`, and pass their hero with `slot="hero"`. The layout:
       - reads the race number from the URL
