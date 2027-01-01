@@ -250,7 +250,7 @@ const previewTitle = shareTitle ?? title ?? siteName;
         <div id="site-title">
           <a href="/">
             <span class="wordmark-main">
-              <span class="wordmark-the">the</span> <span class="site-name">Stupor Bowl</span>
+              <span class="wordmark-the">the{" "}</span><span class="site-name">Stupor Bowl</span>
             </span>{" "}
             <span class="tld">archive</span>
           </a>
@@ -607,10 +607,16 @@ const previewTitle = shareTitle ?? title ?? siteName;
         display: inline-block;
       }
 
+      /* Raised from the text baseline rather than placed from the top of the box: the sb font's line metrics differ
+         between platforms (Apple uses its hhea table, Android its OS/2 typo metrics), so the box's height and where the
+         capitals start inside it vary, and "the" used to land on the "S" on Android. It takes no width and no line
+         height, so it doesn't move "Stupor Bowl". The space inside it keeps "the Stupor Bowl" apart for screen readers. */
       .wordmark-the {
-        position: absolute;
-        inset-inline-start: 0;
-        inset-block-end: calc(100% - 0.6rem);
+        display: inline-block;
+        inline-size: 0;
+        white-space: nowrap;
+        line-height: 0;
+        vertical-align: 1.55em;
         font-size: 0.5em;
       }
 

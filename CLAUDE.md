@@ -66,7 +66,7 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
     - `ArchiveRaceLayout` sets the title "Stupor Bowl N · YYYY" (with the race's `title` if it has one), a description built from what the page has (photo count, podiums, full results; no weather), and the race's image from [src/data/raceImages.ts](src/data/raceImages.ts) when it's landscape or square and at least 900px wide (races 10, 20 and 27 now), with alt text from `raceImageAlts`. Other races use the default image.
     - The 404 page has no canonical URL or `og:url`.
   - It renders the header, with mobile and desktop copies of `SiteNavigation`, and the footer.
-    - The header wordmark reads "the Stupor Bowl archive": `.wordmark-the` small above the start of "Stupor Bowl", `.tld` ("archive") where ".org" used to be.
+    - The header wordmark reads "the Stupor Bowl archive": `.wordmark-the` small above the start of "Stupor Bowl" (raised from the baseline with `vertical-align`, not placed from the top of the box: the `sb` font's line metrics differ between Apple and Android, and box-based offsets put "the" on the "S" on Android), `.tld` ("archive") where ".org" used to be.
     - The footer has a Privacy Policy link (0.875rem) and "1998 until forever". No Contact link (Contact is in the main navigation) and no copyright line.
     - Each copy gets a `variant` prop so their IDs don't collide.
     - On desktop the archive menu is a flyout. It closes on Escape, on a click elsewhere in the page, or when focus moves elsewhere in the page. Switching to another window or the developer tools leaves it open.
