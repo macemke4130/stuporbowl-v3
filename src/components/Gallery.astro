@@ -7,6 +7,9 @@
 // current thumbnail marked, and makes the track bounce instead of looping when there's nothing further to go to.
 // After the last photo, a final slide asks people to email in their own photos. Captions come from each
 // photographer's config.json (see src/data/gallery.ts).
+//
+// Every race page shows it. With no photos it's just the heading and the "send your photos" slide: no arrows,
+// thumbnails, position or script.
 import { Image } from "astro:assets";
 import { formatTakenAt, type GalleryPhoto } from "../data/gallery";
 import { submissionEmail } from "../data/contact";
@@ -28,6 +31,8 @@ const widthsFor = (photo: GalleryPhoto) => [
   ...new Set([...[480, 800, 1200, 1600].filter((width) => width < photo.image.width), Math.min(photo.image.width, 1600)]),
 ];
 
+const hasPhotos = photos.length > 0;
+
 const slides = photos.map((photo, index) => {
   const time = formatTakenAt(photo.takenAt);
   const credit = `Photo by ${photo.photographerName} at ${time}`;
@@ -35,13 +40,16 @@ const slides = photos.map((photo, index) => {
 });
 ---
 
-{photos.length > 0 && (
-  <section class:list={["gallery", Astro.props.class]} aria-labelledby="gallery-title" aria-roledescription="carousel">
+<section
+  class:list={["gallery", Astro.props.class]}
+  aria-labelledby="gallery-title"
+  aria-roledescription={hasPhotos ? "carousel" : undefined}
+>
     <h2 id="gallery-title">Submitted Photos</h2>
-    <p class="gallery-subheading">Photos taken in chronological order on race day</p>
+    <p class="gallery-subheading">{hasPhotos ? "Photos taken in chronological order on race day" : "No photos from this race yet"}</p>
 
     <div class="gallery-stage">
-    <div class="gallery-track" tabindex="0" aria-label="Photos, scroll sideways">
+    <div class="gallery-track" tabindex={hasPhotos ? "0" : undefined} aria-label={hasPhotos ? "Photos, scroll sideways" : undefined}>
       {slides.map(({ photo, time, id, alt }, index) => (
         <figure class="gallery-slide" id={id} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${photos.length}`}>
           <Image
@@ -61,11 +69,17 @@ const slides = photos.map((photo, index) => {
         </figure>
       ))}
 
-      <div class="gallery-slide gallery-submit-slide" id="gallery-submit" role="group" aria-roledescription="slide" aria-label="Send your photos">
+      <div
+        class="gallery-slide gallery-submit-slide"
+        id="gallery-submit"
+        role={hasPhotos ? "group" : undefined}
+        aria-roledescription={hasPhotos ? "slide" : undefined}
+        aria-label={hasPhotos ? "Send your photos" : undefined}
+      >
         <div class="gallery-submit">
           <p class="gallery-submit-heading">Were you there?</p>
           <p>
-            Send your photos from {raceName.replace(" ", "\u00a0")} to <a href={submitHref}>{submissionEmail}</a> and we'll add them to this gallery.
+            Send your photos from {raceName.replaceAll(" ", "\u00a0")} to <a href={submitHref}>{submissionEmail}</a> and we'll add them to this gallery.
           </p>
           <a class="button" href={submitHref}>
             Send Your Photos
@@ -75,14 +89,17 @@ const slides = photos.map((photo, index) => {
     </div>
 
       <!-- Chevrons over the photo's left and right edges; hidden until the script runs, and on phones (swipe instead). -->
+      {hasPhotos && <>
       <button type="button" class="gallery-arrow gallery-previous" aria-label="Previous photo" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <button type="button" class="gallery-arrow gallery-next" aria-label="Next photo" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" /></svg>
       </button>
+      </>}
     </div>
 
+    {hasPhotos && <>
     <div class="gallery-controls" hidden>
       <span class="gallery-position" aria-live="polite">
         Photo 1 of {photos.length}
@@ -128,8 +145,8 @@ const slides = photos.map((photo, index) => {
         <rect x="14.5" y="7.5" width="5" height="5" rx="1.25" />
       </svg>
     </button>
-  </section>
-)}
+    </>}
+</section>
 
 {
   /* Only race pages that have photos get the carousel script. */

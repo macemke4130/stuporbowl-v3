@@ -1,7 +1,7 @@
 ---
 // Layout for race pages at src/pages/archive/stupor-bowl-<number>/index.astro.
 // Order: the hero (passed with slot="hero"), the archive navigation, the race-day weather (if races.ts has it), the photo
-// gallery (if the race has a gallery/ folder), the podiums (if the race has a _podiums.ts), the full results (passed with
+// gallery (always; with no photos it only asks for some), the podiums (if the race has a _podiums.ts), the full results (passed with
 // slot="results", usually <AllResults slot="results">), the organizers (_organizers.ts), the sponsors (_sponsors.ts), the
 // page content (which ends with <Submission> on most pages), the archive navigation again.
 import Layout from "./Layout.astro";
@@ -35,11 +35,9 @@ const contents = [
   Astro.slots.has("results") && "full results",
 ].filter((item): item is string => Boolean(item));
 const contentList = contents.length > 1 ? `${contents.slice(0, -1).join(", ")}${contents.length > 2 ? "," : ""} and ${contents.at(-1)}` : contents[0];
-const highTemperature = race?.weather?.trim().split(/\s+/)[1]; // The second column is the day's high in both NWS formats.
 const description = [
   race ? `${raceName}, Minneapolis' alleycat bike race, held on ${race.date}.` : `${raceName}, Minneapolis' alleycat bike race.`,
   contentList && `See ${contentList}.`,
-  highTemperature && /^-?\d+$/.test(highTemperature) && `Race-day high: ${highTemperature}°F.`,
   !contentList && "Help fill in the Archive's record of this race.",
 ]
   .filter(Boolean)
