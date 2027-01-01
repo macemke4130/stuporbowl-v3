@@ -213,15 +213,16 @@ There are no tests, linter or formatter scripts. Node >= 22.12.0. Astro 7.
   - `transaction(cb)` runs the queries in `cb` on one connection and rolls back if any of them fail.
   - `prepData(obj)` builds `columns`, `?` marks and `values` from an object's keys. **Only pass it server-built objects**, because the keys become SQL column names unescaped.
   - It also exports `apiRoute = "/api"`.
-- [config/index.js](config/index.js): reads `.env` with dotenv.
+- [config/index.js](config/index.js): reads `.env` with dotenv. `JAWSDB_URL` may be a full `mysql://user:password@host:port/database` address (what Heroku sets when the JawsDB add-on is attached; everything is read from it) or a bare host name with `DB_USER`, `DB_PASS` and `DB_SCHEMA` (the local `.env`).
 - [generate-exif-db.sh](generate-exif-db.sh) builds `dist/images.db` from `dist/images`. It needs `exiftool` and `sqlite3`, which Heroku installs from [Aptfile](Aptfile), and it skips the step if either is missing.
+- [schema.sql](schema.sql) creates every MySQL table (`users`, `posts`, `registrations`, `racer_counters`, `analytics`), utf8mb4, with `CREATE TABLE IF NOT EXISTS` so it's safe to rerun. Use it to set up a new or empty database, and keep it in step when a table changes. It ends with a commented `INSERT` for the first admin; [scripts/hash-password.js](scripts/hash-password.js) (`node scripts/hash-password.js`) prints the bcrypt hash for it, reading the password without showing it.
 - [db.sql](db.sql) is a scratch file of schema and queries. It is not a migration system. [curls.md](curls.md) has example curl calls, and [archive-sources.md](archive-sources.md) lists sources for archive content.
 
 **API response convention:** most routes return `{ message, status, data }` with HTTP 200, even for errors. Clients check `data === null` or `status` in the body, not the HTTP status. Exceptions: `registrations` and `photo-data` use real 4xx/5xx statuses.
 
 ### Environment variables (`.env`, gitignored)
 
-`JAWSDB_URL` (used as the MySQL **host**), `DB_USER`, `DB_PASS`, `DB_SCHEMA`, `JWT_SECRET`, `PORT` (3004 locally; Heroku sets its own) and `NODE_ENV`.
+`JAWSDB_URL` (a full `mysql://` address, or just the MySQL host), `DB_USER`, `DB_PASS`, `DB_SCHEMA` (only needed with a bare host), `JWT_SECRET`, `PORT` (3004 locally; Heroku sets its own) and `NODE_ENV`.
 
 ### Permissions model
 
