@@ -12,6 +12,9 @@ import Podiums from "../components/Podiums.astro";
 import Organizers from "../components/Organizers.astro";
 import Sponsors from "../components/Sponsors.astro";
 import { getGalleryPhotos } from "../data/gallery";
+import { getPodiums } from "../data/podiums";
+import { raceImageAlts, raceImages } from "../data/raceImages";
+import { races, raceYear } from "../data/races";
 
 const match = Astro.url.pathname.match(/\/archive\/stupor-bowl-(\d+)\/?$/);
 
@@ -21,9 +24,39 @@ if (!match) {
 
 const raceNumber = Number(match[1]);
 const galleryPhotos = await getGalleryPhotos(raceNumber);
+
+// Link preview (OpenGraph): "Stupor Bowl 27 · 2026", and a description listing what this page has.
+const race = races.find((entry) => entry.number === raceNumber);
+const raceName = `Stupor Bowl ${raceNumber}`;
+const shareTitle = race ? `${raceName}${race.title ? `: ${race.title}` : ""} · ${raceYear(race)}` : raceName;
+const contents = [
+  galleryPhotos.length > 0 && `${galleryPhotos.length} race-day photo${galleryPhotos.length === 1 ? "" : "s"}`,
+  getPodiums(raceNumber).podiums.length > 0 && "the podiums",
+  Astro.slots.has("results") && "full results",
+].filter((item): item is string => Boolean(item));
+const contentList = contents.length > 1 ? `${contents.slice(0, -1).join(", ")}${contents.length > 2 ? "," : ""} and ${contents.at(-1)}` : contents[0];
+const highTemperature = race?.weather?.trim().split(/\s+/)[1]; // The second column is the day's high in both NWS formats.
+const description = [
+  race ? `${raceName}, Minneapolis' alleycat bike race, held on ${race.date}.` : `${raceName}, Minneapolis' alleycat bike race.`,
+  contentList && `See ${contentList}.`,
+  highTemperature && /^-?\d+$/.test(highTemperature) && `Race-day high: ${highTemperature}°F.`,
+  !contentList && "Help fill in the Archive's record of this race.",
+]
+  .filter(Boolean)
+  .join(" ");
+// Race images that make a good 1.91:1 crop: not the small or portrait flyers and posters, which get the site card.
+const raceImage = raceImages[raceNumber];
+const shareImage = raceImage && raceImage.width >= 900 && raceImage.width >= raceImage.height ? raceImage : undefined;
 ---
 
-<Layout contentWidth="archive" title={`Stupor Bowl ${raceNumber}`}>
+<Layout
+  contentWidth="archive"
+  title={raceName}
+  shareTitle={shareTitle}
+  description={description}
+  shareImage={shareImage}
+  shareImageAlt={shareImage ? (raceImageAlts[raceNumber] ?? `A photo from ${raceName}`) : undefined}
+>
   <slot name="hero" />
   <ArchiveNavigation raceNumber={raceNumber} />
   <WeatherConditions raceNumber={raceNumber} />

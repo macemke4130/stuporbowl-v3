@@ -4,16 +4,7 @@
 import Image from "astro/components/Image.astro";
 import { races } from "../data/races";
 
-import imageYear1 from "../pages/archive/stupor-bowl-1/images/card.jpg";
-import imageYear2 from "../pages/archive/stupor-bowl-2/images/flyer.jpg";
-import imageYear3 from "../pages/archive/stupor-bowl-3/images/manifest-front.jpg";
-import imageYear4 from "../pages/archive/stupor-bowl-4/images/flyer.jpg";
-import imageYear8 from "../pages/archive/stupor-bowl-8/images/flyer.jpg";
-import imageYear10 from "../pages/archive/stupor-bowl-10/images/lineup.jpg";
-// The races' <Hero> images.
-import imageYear20 from "../pages/archive/stupor-bowl-20/images/lineup.jpg";
-import imageYear23 from "../pages/archive/stupor-bowl-23/images/poster.png";
-import imageYear27 from "../pages/archive/stupor-bowl-27/images/hero.jpg";
+import { raceImages } from "../data/raceImages";
 
 interface Props {
   /** "oldest" (default) starts at race 1; "newest" starts at the latest race. */
@@ -23,29 +14,16 @@ interface Props {
 
 const { order = "oldest" } = Astro.props;
 
-// Card images by race number: a chosen card image, or else the race page's <Hero> image.
-const cardImages: Partial<Record<number, ImageMetadata>> = {
-  1: imageYear1,
-  2: imageYear2,
-  3: imageYear3,
-  4: imageYear4,
-  8: imageYear8,
-  10: imageYear10,
-  20: imageYear20,
-  23: imageYear23,
-  27: imageYear27,
-};
-
 // Races with no card image show a plain gradient.
-const cardImageFor = (raceNumber: number) => cardImages[raceNumber];
+const cardImageFor = (raceNumber: number) => raceImages[raceNumber];
 
 // A race page with a <Hero background={…}> image should have a card image too. Only the page sources are read here
 // (as text), never the images: a glob over image files would copy every matched original into dist/.
 const pageSources = import.meta.glob<string>("../pages/archive/stupor-bowl-*/index.astro", { query: "?raw", import: "default", eager: true });
 for (const [pagePath, source] of Object.entries(pageSources)) {
   const raceNumber = Number(pagePath.match(/stupor-bowl-(\d+)\//)?.[1]);
-  if (/<Hero\b[^>]*\bbackground=/.test(source) && !cardImages[raceNumber]) {
-    console.warn(`ArchiveList: Stupor Bowl ${raceNumber} has a hero image but no card image. Import it in src/components/ArchiveList.astro.`);
+  if (/<Hero\b[^>]*\bbackground=/.test(source) && !raceImages[raceNumber]) {
+    console.warn(`ArchiveList: Stupor Bowl ${raceNumber} has a hero image but no card image. Import it in src/data/raceImages.ts.`);
   }
 }
 

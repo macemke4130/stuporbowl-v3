@@ -1,0 +1,103 @@
+<!doctype html>
+<!--
+  The site-wide share image (OpenGraph / social cards), 1200 × 630.
+  Regenerate src/assets/og/default.png after editing this file:
+
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+    --window-size=1200,630 --screenshot=src/assets/og/default.png "file://$PWD/scripts/og-image/default.html"
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: sb;
+        font-weight: normal;
+        src: url("../../src/assets/fonts/sb-light.woff") format("woff");
+      }
+      @font-face {
+        font-family: sb;
+        font-weight: bold;
+        src: url("../../src/assets/fonts/sb-bold.woff") format("woff");
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; inline-size: 1200px; block-size: 630px; overflow: hidden; }
+      body {
+        position: relative;
+        background: #111;
+        color: #ddd;
+        font-family: sb, sans-serif;
+      }
+      .photo {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: 0;
+        inline-size: 620px;
+        block-size: 100%;
+        object-fit: cover;
+        object-position: 60% 50%;
+        filter: saturate(0.85) brightness(0.8);
+      }
+      /* Fades the photo into the dark background behind the text. */
+      .fade {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: 0;
+        inline-size: 620px;
+        background: linear-gradient(to right, #111 0%, rgb(17 17 17 / 0.6) 30%, rgb(17 17 17 / 0) 65%);
+      }
+      .accent {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        inline-size: 16px;
+        background: #9e0000;
+      }
+      .text {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 88px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        inline-size: 760px;
+      }
+      .wordmark {
+        inline-size: fit-content;
+        font-weight: bold;
+        line-height: 0.9;
+      }
+      .the, .archive { display: block; font-size: 52px; }
+      .name { display: block; font-size: 118px; white-space: nowrap; margin-block: 4px 6px; }
+      .archive { text-align: end; padding-inline-end: 8px; }
+      .rule {
+        inline-size: 96px;
+        block-size: 6px;
+        margin-block: 44px 28px;
+        background: #9e0000;
+      }
+      .tagline { margin: 0; font-size: 34px; line-height: 1.25; }
+      .meta {
+        margin: 14px 0 0;
+        font-size: 26px;
+        color: rgb(221 221 221 / 0.7);
+        letter-spacing: 0.02em;
+      }
+    </style>
+  </head>
+  <body>
+    <img class="photo" src="../../src/assets/images/spoke-cards.jpg" alt="" />
+    <div class="fade"></div>
+    <div class="accent"></div>
+    <div class="text">
+      <div class="wordmark">
+        <span class="the">the</span>
+        <span class="name">Stupor Bowl</span>
+        <span class="archive">archive</span>
+      </div>
+      <div class="rule"></div>
+      <p class="tagline">Minneapolis’ annual alleycat bike race</p>
+      <p class="meta">Photos · Podiums · Results · Since 1998</p>
+    </div>
+  </body>
+</html>

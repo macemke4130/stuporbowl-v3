@@ -7,6 +7,8 @@ const { PORT } = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "
 
 // https://astro.build/config
 export default defineConfig({
+  // The production address. Used for canonical URLs and link-preview (OpenGraph) image URLs, which must be absolute.
+  site: "https://stuporbowl.org",
   vite: {
     server: {
       // Dev only: the browser calls /api on the Astro dev server, which forwards it to Express.

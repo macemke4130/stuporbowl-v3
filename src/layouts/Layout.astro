@@ -1,5 +1,7 @@
 ---
+import { getImage } from "astro:assets";
 import SiteNavigation from "../components/SiteNavigation.astro";
+import defaultShareImage from "../assets/og/default.png";
 
 interface Props {
   /**
@@ -12,11 +14,55 @@ interface Props {
   contentWidth?: "article" | "feature" | "archive" | "full";
   /** This page's name for the browser tab: "<title> | The Stupor Bowl Archive". Leave it out for just the site name. */
   title?: string;
+  /** The title for link previews (OpenGraph), when it should differ from `title`. Defaults to `title`, or the site name. */
+  shareTitle?: string;
+  /** One or two sentences for search results and link previews. Defaults to a description of the whole Archive. */
+  description?: string;
+  /**
+   * The link preview image. It's cropped to 1.91:1, at most 1200 × 630 (the "attention" crop keeps the busiest part,
+   * such as faces), so use a landscape or square image at least 900px wide. Defaults to src/assets/og/default.png.
+   */
+  shareImage?: ImageMetadata;
+  /** Describes shareImage for screen readers. */
+  shareImageAlt?: string;
+  /** "website" (default) or "article". */
+  shareType?: "website" | "article";
 }
 
-const { contentWidth = "article", title } = Astro.props;
+const {
+  contentWidth = "article",
+  title,
+  shareTitle,
+  description = "An archive of Stupor Bowl, Minneapolis' annual alleycat bike race since 1998: race-day photos, podiums, full results, flyers and weather.",
+  shareImage,
+  shareImageAlt,
+  shareType = "website",
+} = Astro.props;
 const siteName = "The Stupor Bowl Archive";
 const documentTitle = title ? `${title} | ${siteName}` : siteName;
+
+// Link previews (OpenGraph, also read by Bluesky, Slack, Discord, iMessage and others). Sites want absolute URLs,
+// so these are built from `site` in astro.config.mjs. The resized image has no EXIF.
+// The 404 page is served at every missing address, so it has no canonical URL of its own.
+const canonicalUrl = /^\/404(\.html)?\/?$/.test(Astro.url.pathname) ? undefined : new URL(Astro.url.pathname, Astro.site).href;
+// Astro never enlarges an image, so a source smaller than 1200 × 630 is cropped to the largest 1.91:1 box it holds.
+const previewImageSource = shareImage ?? defaultShareImage;
+const previewImageWidth = Math.round(Math.min(1200, previewImageSource.width, (previewImageSource.height * 1200) / 630));
+const previewImageHeight = Math.round((previewImageWidth * 630) / 1200);
+const previewImage = await getImage({
+  src: previewImageSource,
+  width: previewImageWidth,
+  height: previewImageHeight,
+  fit: "cover",
+  position: "attention",
+  format: "jpg",
+  quality: 82,
+});
+const previewImageUrl = new URL(previewImage.src, Astro.site).href;
+const previewImageAlt = shareImage
+  ? (shareImageAlt ?? "")
+  : "The Stupor Bowl Archive wordmark beside a row of old Stupor Bowl spoke cards. Minneapolis' annual alleycat bike race. Photos, podiums, results, since 1998.";
+const previewTitle = shareTitle ?? title ?? siteName;
 ---
 
 <!doctype html>
@@ -31,6 +77,22 @@ const documentTitle = title ? `${title} | ${siteName}` : siteName;
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#111111" />
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:title" content={previewTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={shareType} />
+    {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={previewImageUrl} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content={String(previewImageWidth)} />
+    <meta property="og:image:height" content={String(previewImageHeight)} />
+    {previewImageAlt && <meta property="og:image:alt" content={previewImageAlt} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    {previewImageAlt && <meta name="twitter:image:alt" content={previewImageAlt} />}
     <script is:inline>
       // Always same-origin: Express serves /api in production, and the Vite proxy forwards it in dev.
       // The login travels in the httpOnly sb_session cookie, which the browser sends to /api by itself.
