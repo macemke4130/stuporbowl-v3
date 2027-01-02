@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS analytics (
   INDEX analytics_event (event_name, date_created)
 ) DEFAULT CHARSET = utf8mb4;
 
+drop table users;
 -- First admin (fill in, then run once). Get the hash from `node scripts/hash-password.js`.
 INSERT INTO users (full_name, email, password, permissions)
-VALUES ('Lucas Mace', 'hello@lucasmace.cm', '$2b$10$nFFmb6QioqJNXPsbe/57QOh0qVvYjtVhHAeMyja4LHLPjriMQPmUq', '1000000000000000');
+VALUES ('Lucas Mace', 'hello@lucasmace.com', '$2b$10$nFFmb6QioqJNXPsbe/57QOh0qVvYjtVhHAeMyja4LHLPjriMQPmUq', '1000000000000000');

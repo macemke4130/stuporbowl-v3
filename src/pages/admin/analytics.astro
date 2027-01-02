@@ -33,6 +33,19 @@ const ranges = [
         ))}
       </fieldset>
 
+      <!-- A custom range. Picking a preset above fills these with its dates; showing a custom range unselects the presets. -->
+      <form class="analytics-dates" id="analytics-dates" novalidate>
+        <label>
+          From
+          <input type="date" id="analytics-from" required />
+        </label>
+        <label>
+          To
+          <input type="date" id="analytics-to" required />
+        </label>
+        <button type="submit">Show</button>
+      </form>
+
       <div class="analytics-download">
         <button type="button" id="analytics-download-button" disabled>
           Download CSV
@@ -144,6 +157,7 @@ const ranges = [
                   <th scope="col">Race</th>
                   <th scope="col">Count</th>
                   <th scope="col">Visitors</th>
+                  <th scope="col">% of visitors</th>
                 </tr>
               </thead>
               <tbody id="analytics-events"></tbody>
@@ -203,7 +217,8 @@ const ranges = [
     const removeDescription = page.querySelector("#analytics-remove-description");
     const svgNamespace = "http://www.w3.org/2000/svg";
 
-    let days = 30;
+    // The range shown: { days } for a preset (0 is all time), or { from, to } for a custom range (YYYY-MM-DD, Central).
+    let range = { days: 30 };
     let visitorFilter = null;
     let oldest = null;
     // What's on screen, kept for the CSV download.
@@ -212,12 +227,40 @@ const ranges = [
     let shownJourneys = null;
 
     const numberFormat = new Intl.NumberFormat("en-US");
+    // One decimal place, so small shares (most interactions) don't all round to 0%.
+    const percentFormat = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
+    // A row's visitors as a share of every unique visitor in the range.
+    const shareOfVisitors = (visitors, totalVisitors) => (totalVisitors > 0 ? percentFormat.format(visitors / totalVisitors) : "–");
     const centralTime = { timeZone: "America/Chicago" };
     const formatDate = (iso) => new Date(iso).toLocaleDateString("en-US", { ...centralTime, month: "short", day: "numeric", year: "numeric" });
     const formatTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { ...centralTime, hour: "numeric", minute: "2-digit" });
     // Days from the API are plain YYYY-MM-DD dates (already Central); read them as UTC so they don't shift.
     const formatDay = (day, options = { month: "short", day: "numeric" }) =>
       new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
+
+    // Dates for the range fields, in the server's fixed UTC-6 days (see centralDay in analytics.js).
+    const centralDate = (time) => new Date(new Date(time).getTime() - 6 * 3600000).toISOString().slice(0, 10);
+    const fromInput = page.querySelector("#analytics-from");
+    const toInput = page.querySelector("#analytics-to");
+    const rangeQuery = () => (range.from ? `from=${range.from}&to=${range.to}` : `days=${range.days}`);
+    const rangeLabel = () => {
+      if (range.from) {
+        const long = { month: "short", day: "numeric", year: "numeric" };
+        return range.from === range.to ? formatDay(range.from, long) : `${formatDay(range.from, long)} – ${formatDay(range.to, long)}`;
+      }
+      return page.querySelector(".analytics-range input:checked").parentElement.textContent.trim();
+    };
+
+    // Shows a preset's dates in the fields, so a custom range can start from it. All time starts at the oldest record.
+    const fillDateFields = () => {
+      if (range.from) return;
+      const today = centralDate(Date.now());
+      toInput.value = today;
+      fromInput.value = range.days > 0 ? centralDate(Date.now() - range.days * 86400000) : oldest ? centralDate(oldest) : "";
+      fromInput.max = today;
+      toInput.max = today;
+      toInput.min = fromInput.value;
+    };
 
     const showMessage = (state, text) => {
       message.dataset.state = state;
@@ -255,11 +298,12 @@ const ranges = [
     };
 
     // Every day in the range, including days with no visitors, so gaps show as gaps.
+    // A custom range runs from its first day to its last, even where the ends have no visits.
     const fillDays = (daily) => {
       if (daily.length === 0) return [];
       const byDay = new Map(daily.map((row) => [row.day, row]));
-      const first = new Date(`${daily[0].day}T00:00:00Z`);
-      const last = new Date(`${daily.at(-1).day}T00:00:00Z`);
+      const first = new Date(`${range.from ?? daily[0].day}T00:00:00Z`);
+      const last = new Date(`${range.to ?? daily.at(-1).day}T00:00:00Z`);
       const allDays = [];
       for (let date = first; date <= last; date = new Date(date.getTime() + 86400000)) {
         const day = date.toISOString().slice(0, 10);
@@ -386,10 +430,14 @@ const ranges = [
     const eventLabel = (event) => event.replaceAll("-", " ");
 
     const loadSummary = async () => {
-      const response = await api(`analytics/summary?days=${days}`);
+      const response = await api(`analytics/summary?${rangeQuery()}`);
 
       if (response?.status === 401) {
         showMessage("error", "You need the read-analytics permission to see this page.");
+        return;
+      }
+      if (response?.status === 400) {
+        showMessage("error", response.message);
         return;
       }
       if (!response?.data) {
@@ -439,12 +487,19 @@ const ranges = [
 
       fillRows(
         page.querySelector("#analytics-events"),
-        data.events.map((row) => [eventLabel(row.event), row.raceNumber === null ? "–" : String(row.raceNumber), row.count, row.visitors]),
-        4,
+        data.events.map((row) => [
+          eventLabel(row.event),
+          row.raceNumber === null ? "–" : String(row.raceNumber),
+          row.count,
+          row.visitors,
+          shareOfVisitors(row.visitors, data.totals.visitors),
+        ]),
+        5,
         "No interactions in this range.",
       );
 
       oldest = data.oldest;
+      fillDateFields();
       page.querySelector("#analytics-storage-summary").textContent =
         data.rowsStored === 0 ? "Nothing is stored yet." : `${numberFormat.format(data.rowsStored)} records, the oldest from ${formatDate(data.oldest)}.`;
       removeButton.disabled = data.rowsStored === 0;
@@ -456,7 +511,7 @@ const ranges = [
     };
 
     const loadJourneys = async () => {
-      const query = visitorFilter ? `visitor=${visitorFilter}` : `days=${days}`;
+      const query = visitorFilter ? `visitor=${visitorFilter}` : rangeQuery();
       const response = await api(`analytics/journeys?${query}`);
       if (!response?.data) return;
 
@@ -558,10 +613,9 @@ const ranges = [
         for (const row of rows) lines.push(row.map(csvCell).join(","));
         lines.push("");
       };
-      const rangeLabel = page.querySelector(".analytics-range input:checked").parentElement.textContent.trim();
       const totals = shownSummary.totals;
 
-      section("Stupor Bowl analytics", ["Range", "Downloaded"], [[rangeLabel, csvTime(new Date().toISOString())]]);
+      section("Stupor Bowl analytics", ["Range", "Downloaded"], [[rangeLabel(), csvTime(new Date().toISOString())]]);
       section("Totals", ["Unique visitors", "Visits", "Page views", "Interactions"], [[totals.visitors, totals.visits, totals.pageViews, totals.events]]);
       section(
         "Unique visitors per day",
@@ -585,8 +639,8 @@ const ranges = [
       );
       section(
         "Interactions",
-        ["Event", "Race", "Count", "Visitors"],
-        shownSummary.events.map((row) => [eventLabel(row.event), row.raceNumber, row.count, row.visitors]),
+        ["Event", "Race", "Count", "Visitors", "% of visitors"],
+        shownSummary.events.map((row) => [eventLabel(row.event), row.raceNumber, row.count, row.visitors, shareOfVisitors(row.visitors, totals.visitors)]),
       );
 
       if (shownJourneys) {
@@ -622,15 +676,42 @@ const ranges = [
       const blob = new Blob(["\ufeff", buildCsv()], { type: "text/csv;charset=utf-8" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      const range = days === 0 ? "all-time" : `${days}-days`;
-      link.download = `stuporbowl-analytics-${range}-${csvTime(new Date().toISOString()).slice(0, 10)}.csv`;
+      const rangeName = range.from ? `${range.from}-to-${range.to}` : range.days === 0 ? "all-time" : `${range.days}-days`;
+      link.download = `stuporbowl-analytics-${rangeName}-${csvTime(new Date().toISOString()).slice(0, 10)}.csv`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 0);
     });
 
     page.querySelector(".analytics-range").addEventListener("change", (event) => {
-      days = Number(event.target.value);
+      range = { days: Number(event.target.value) };
       visitorFilter = null;
+      fillDateFields();
+      load();
+    });
+
+    fromInput.addEventListener("change", () => {
+      toInput.min = fromInput.value;
+    });
+
+    page.querySelector("#analytics-dates").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const from = fromInput.value;
+      const to = toInput.value;
+
+      if (!from || !to) {
+        showMessage("error", "Pick both a start and an end date.");
+        (from ? toInput : fromInput).focus();
+        return;
+      }
+      if (from > to) {
+        showMessage("error", "The start date must be on or before the end date.");
+        fromInput.focus();
+        return;
+      }
+
+      range = { from, to };
+      visitorFilter = null;
+      for (const radio of page.querySelectorAll(".analytics-range input")) radio.checked = false;
       load();
     });
 
@@ -712,6 +793,33 @@ const ranges = [
 
     .analytics-empty {
       color: color-mix(in srgb, var(--site-text-color) 70%, transparent);
+    }
+
+    .analytics-dates {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: end;
+      gap: 0.5rem 0.75rem;
+      margin-block: -0.5rem 1.5rem;
+
+      label {
+        display: grid;
+        gap: 0.25rem;
+        font-size: 0.875rem;
+      }
+
+      input {
+        inline-size: auto;
+        min-block-size: var(--min-button-size);
+        padding-inline: 0.5rem;
+        font: inherit;
+        color: var(--site-text-color);
+        color-scheme: dark;
+        background-color: var(--site-background-color);
+        border: 1px solid color-mix(in srgb, var(--site-text-color) 40%, transparent);
+        border-radius: var(--round);
+      }
     }
 
     .analytics-download {

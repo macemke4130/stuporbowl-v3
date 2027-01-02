@@ -27,10 +27,9 @@ const centralDay = `DATE(TIMESTAMP('1970-01-01') + INTERVAL (UNIX_TIMESTAMP(date
 
 const allowedRanges = [7, 30, 90, 365, 0]; // days; 0 is all time
 
+// Every environment records into its own database: production into JawsDB, npm run dev into the local MySQL from
+// .env. So local testing never touches production's numbers, and the local analytics page shows local visits.
 const shouldSkip = (req) => {
-  // Local development (npm run dev) never records anything.
-  if (process.env.NODE_ENV !== "production") return true;
-
   // Do Not Track and Global Privacy Control.
   if (req.get("dnt") === "1" || req.get("sec-gpc") === "1") return true;
 
@@ -114,13 +113,44 @@ router.post("/api/analytics", express.text({ type: "*/*", limit: "4kb" }), async
   }
 });
 
-const rangeFrom = (req) => {
-  const days = Number(req.query.days ?? 30);
-  return allowedRanges.includes(days) ? days : 30;
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const maxCustomDays = 3660; // about ten years
+
+// Start of a YYYY-MM-DD Central day (UTC-6, like centralDay) in Unix seconds, or null if it isn't a real date.
+const centralDayStart = (value) => {
+  if (typeof value !== "string" || !datePattern.test(value)) return null;
+  const midnightUtc = Date.parse(`${value}T00:00:00Z`);
+  if (Number.isNaN(midnightUtc) || new Date(midnightUtc).toISOString().slice(0, 10) !== value) return null;
+  return midnightUtc / 1000 + 21600;
 };
 
-// The WHERE clause for a range, with its values. 0 days means all time.
-const rangeFilter = (days) => (days > 0 ? { where: "date_created >= NOW() - INTERVAL ? DAY", values: [days] } : { where: "1 = 1", values: [] });
+// The range asked for: ?from=YYYY-MM-DD&to=YYYY-MM-DD (Central days, both included), or else ?days= (one of
+// allowedRanges, default 30). Returns { error } for a bad custom range rather than quietly showing another one.
+const rangeFrom = (req) => {
+  const { from, to } = req.query;
+  if (from !== undefined || to !== undefined) {
+    const start = centralDayStart(from);
+    const toStart = centralDayStart(to);
+    if (start === null || toStart === null) return { error: "Dates must be real dates written as YYYY-MM-DD." };
+    if (toStart < start) return { error: "The start date must be on or before the end date." };
+    if ((toStart - start) / 86400 + 1 > maxCustomDays) return { error: "A custom range can be at most ten years long." };
+    return { from, to, start, end: toStart + 86400 };
+  }
+
+  const days = Number(req.query.days ?? 30);
+  return { days: allowedRanges.includes(days) ? days : 30 };
+};
+
+// The WHERE clause for a range, with its values. 0 days means all time. Custom ranges compare Unix seconds, so
+// they line up with centralDay whatever the MySQL server's time zone.
+const rangeFilter = (range) => {
+  if (range.start !== undefined) {
+    return { where: "date_created >= FROM_UNIXTIME(?) AND date_created < FROM_UNIXTIME(?)", values: [range.start, range.end] };
+  }
+  return range.days > 0 ? { where: "date_created >= NOW() - INTERVAL ? DAY", values: [range.days] } : { where: "1 = 1", values: [] };
+};
+
+const badRangeResponse = (error) => ({ message: error, status: 400, data: null });
 
 // Everything /admin/analytics shows except the journeys.
 router.get("/api/analytics/summary", async (req, res) => {
@@ -128,8 +158,9 @@ router.get("/api/analytics/summary", async (req, res) => {
     const user = await authorizeRequest(req, ["read-analytics"]);
     if (!user) return res.json(unauthorizedResponse);
 
-    const days = rangeFrom(req);
-    const { where, values } = rangeFilter(days);
+    const range = rangeFrom(req);
+    if (range.error) return res.json(badRangeResponse(range.error));
+    const { where, values } = rangeFilter(range);
     const opts = { log: false };
 
     // One query at a time: hosted MySQL plans (JawsDB) allow only a few connections per user, and firing these
@@ -188,7 +219,9 @@ router.get("/api/analytics/summary", async (req, res) => {
       message: "Analytics summary",
       status: 200,
       data: {
-        days,
+        days: range.days ?? null,
+        from: range.from ?? null,
+        to: range.to ?? null,
         totals: numbers({ pageViews: totals.pageViews ?? 0, visitors: totals.visitors, visits: totals.visits, events: totals.events ?? 0 }),
         daily: daily.map(numbers),
         pages: pages.map(numbers),
@@ -214,7 +247,9 @@ router.get("/api/analytics/journeys", async (req, res) => {
 
     const opts = { log: false };
     const visitor = typeof req.query.visitor === "string" && uuidPattern.test(req.query.visitor) ? req.query.visitor.toLowerCase() : null;
-    const { where, values } = visitor ? { where: "visitor_id = ?", values: [visitor] } : rangeFilter(rangeFrom(req));
+    const range = visitor ? null : rangeFrom(req);
+    if (range?.error) return res.json(badRangeResponse(range.error));
+    const { where, values } = visitor ? { where: "visitor_id = ?", values: [visitor] } : rangeFilter(range);
 
     const sessions = await query(
       `SELECT session_id AS sessionId, visitor_id AS visitorId, MIN(date_created) AS started
